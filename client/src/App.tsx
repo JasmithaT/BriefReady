@@ -1,0 +1,615 @@
+import React, { useState } from "react";
+import {
+  Check,
+  Copy,
+  FileText,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+} from "lucide-react";
+import { deduplicateClientQuestions } from "../../shared/questionDeduplicator.ts";
+import type { Analysis, Item, ProjectType } from "../../shared/schema.ts";
+import { ClientReplyPanel } from "./components/ClientReplyPanel.tsx";
+import { DraftBriefPanel } from "./components/DraftBriefPanel.tsx";
+import { EvidencePanel } from "./components/EvidencePanel.tsx";
+import { HighlightedEvidenceText } from "./components/HighlightedEvidenceText.tsx";
+import { QuestionsPanel } from "./components/QuestionsPanel.tsx";
+import {
+  formatDraftBriefMarkdown,
+  PROJECT_TYPE_LABELS,
+  SAMPLE_REQUESTS,
+} from "./utils/briefFormatter.ts";
+
+type ActiveTab = "evidence" | "brief" | "questions";
+
+const PROJECT_TYPES: Array<{ value: "" | ProjectType; label: string }> = [
+  { value: "", label: "Auto-detect" },
+  { value: "website", label: "Website" },
+  { value: "app", label: "App" },
+  { value: "design", label: "Design" },
+  { value: "content", label: "Content" },
+  { value: "video", label: "Video" },
+  { value: "other", label: "Other" },
+];
+
+export default function App() {
+  const [requestText, setRequestText] = useState("");
+  const [analyzedText, setAnalyzedText] = useState("");
+  const [projectTypeOverride, setProjectTypeOverride] = useState<"" | ProjectType>("");
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("evidence");
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [showHighlightView, setShowHighlightView] = useState(true);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [lastReplyText, setLastReplyText] = useState<string | null>(null);
+  const [copiedTopBrief, setCopiedTopBrief] = useState(false);
+
+  const parseApiJson = async <T,>(res: Response, fallbackMsg: string): Promise<T> => {
+    const rawText = await res.text();
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error(
+        "BriefReady API is starting up or unreachable (received HTML instead of JSON). Please refresh or retry in a moment."
+      );
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      throw new Error(fallbackMsg);
+    }
+    if (!res.ok) {
+      const errObj = parsed as { error?: string };
+      throw new Error(errObj?.error || fallbackMsg);
+    }
+    return parsed as T;
+  };
+
+  const runAnalyze = async (
+    textToAnalyze: string,
+    override?: "" | ProjectType
+  ) => {
+    const trimmed = textToAnalyze.trim();
+    if (trimmed.length < 5) {
+      setAnalyzeError("Please paste at least 5 characters from the client request.");
+      return;
+    }
+    if (trimmed.length > 4000) {
+      setAnalyzeError("Client request must not exceed 4,000 characters.");
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setAnalyzeError(null);
+    setUpdateError(null);
+
+    try {
+      const payload: { text: string; projectType?: ProjectType } = {
+        text: trimmed,
+      };
+      if (override) {
+        payload.projectType = override;
+      }
+
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await parseApiJson<Analysis>(
+        res,
+        "Unable to analyze the request."
+      );
+
+      setAnalysis(data);
+      setAnalyzedText(trimmed);
+      setLastReplyText(null);
+      setSelectedItemId(null);
+      setShowHighlightView(true);
+    } catch (err) {
+      setAnalyzeError(
+        err instanceof Error ? err.message : "Something went wrong."
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleAnalyzeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runAnalyze(requestText, projectTypeOverride);
+  };
+
+  const handleProjectTypeChange = async (nextType: "" | ProjectType) => {
+    setProjectTypeOverride(nextType);
+    if (analysis && analyzedText) {
+      await runAnalyze(analyzedText, nextType);
+    }
+  };
+
+  const handleUpdateWithReply = async (replyText: string) => {
+    if (!analysis || !analyzedText) return;
+    setIsUpdating(true);
+    setUpdateError(null);
+
+    try {
+      const res = await fetch("/api/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          originalText: analyzedText,
+          replyText,
+          existingAnalysis: analysis,
+        }),
+      });
+
+      const data = await parseApiJson<Analysis>(
+        res,
+        "Unable to incorporate client reply."
+      );
+
+      setAnalysis(data);
+      setLastReplyText(replyText);
+      setSelectedItemId(null);
+    } catch (err) {
+      setUpdateError(
+        err instanceof Error ? err.message : "Failed to update brief."
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleUpdateItem = (id: string, patch: Partial<Item>) => {
+    setAnalysis((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === id ? { ...item, ...patch } : item
+        ),
+      };
+    });
+  };
+
+  const handleDeleteItem = (id: string) => {
+    setAnalysis((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.filter((item) => item.id !== id),
+      };
+    });
+    if (selectedItemId === id) {
+      setSelectedItemId(null);
+    }
+  };
+
+  const handleLoadSample = (sampleText: string) => {
+    setRequestText(sampleText);
+    setProjectTypeOverride("");
+    setAnalyzeError(null);
+  };
+
+  const handleReset = () => {
+    setRequestText("");
+    setAnalyzedText("");
+    setProjectTypeOverride("");
+    setAnalysis(null);
+    setLastReplyText(null);
+    setSelectedItemId(null);
+    setAnalyzeError(null);
+    setUpdateError(null);
+  };
+
+  const handleCopyFullBriefTop = async () => {
+    if (!analysis) {
+      const firstSample = SAMPLE_REQUESTS[0];
+      handleLoadSample(firstSample.text);
+      await runAnalyze(firstSample.text, "");
+      return;
+    }
+    const markdown = formatDraftBriefMarkdown(analysis);
+    await navigator.clipboard.writeText(markdown);
+    setCopiedTopBrief(true);
+    setTimeout(() => setCopiedTopBrief(false), 1800);
+  };
+
+  const confirmedCount =
+    analysis?.items.filter((i) => i.status === "confirmed").length ?? 0;
+  const unclearCount =
+    analysis?.items.filter((i) => i.status === "unclear").length ?? 0;
+  const missingCount =
+    analysis?.items.filter((i) => i.status === "missing").length ?? 0;
+  const clientQuestionCount = analysis
+    ? deduplicateClientQuestions(analysis.items, analysis.projectType).length
+    : 0;
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
+      {/* Strict 3-Zone Top Bar */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 py-3.5">
+          <a
+            href="#top"
+            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          >
+            BriefReady
+          </a>
+
+          <nav
+            aria-label="Workspace sections"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600"
+          >
+            <a
+              href="#intake"
+              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Request
+            </a>
+            <button
+              type="button"
+              onClick={() => setActiveTab("evidence")}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                analysis && activeTab === "evidence" ? "text-slate-900 underline underline-offset-4" : ""
+              }`}
+            >
+              Evidence
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("brief")}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                analysis && activeTab === "brief" ? "text-slate-900 underline underline-offset-4" : ""
+              }`}
+            >
+              Draft Brief
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("questions")}
+              className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                analysis && activeTab === "questions" ? "text-slate-900 underline underline-offset-4" : ""
+              }`}
+            >
+              Questions
+            </button>
+          </nav>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={handleCopyFullBriefTop}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              {analysis ? (
+                copiedTopBrief ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Brief Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Copy Brief</span>
+                  </>
+                )
+              ) : (
+                <span>Try Sample Request</span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="top" className="mx-auto max-w-[1360px] px-4 sm:px-6 py-8">
+        {/* Editorial Header */}
+        <div className="mb-8 max-w-3xl">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance">
+            Turn vague client messages into verified project briefs
+          </h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
+            Paste one raw email or chat message. BriefReady separates confirmed facts from vague wording and missing decisions, quotes the client verbatim, and prepares your follow-up questions without assuming anything.
+          </p>
+        </div>
+
+        {/* Two-Column Workbench */}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* Left Column: Request Intake & Evidence Highlighting */}
+          <div id="intake" className="lg:col-span-5 min-w-0 space-y-5">
+            <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Client Project Request
+                </h2>
+                {analysis && (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 whitespace-nowrap shrink-0"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>Clear</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Sample Presets */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-slate-500 mr-1">Samples:</span>
+                {SAMPLE_REQUESTS.map((sample) => (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => handleLoadSample(sample.text)}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleAnalyzeSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="client-request-input" className="sr-only">
+                    Paste client email or chat message
+                  </label>
+                  <textarea
+                    id="client-request-input"
+                    value={requestText}
+                    onChange={(e) => setRequestText(e.target.value)}
+                    rows={8}
+                    maxLength={4000}
+                    placeholder="Paste one client email, DM, or inquiry here (5 to 4,000 characters)..."
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50/50 p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                    <span>In-memory only · nothing saved on server</span>
+                    <span>{requestText.length} / 4000</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="min-w-[170px] flex-1">
+                    <label
+                      htmlFor="project-type-select"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Project Type
+                    </label>
+                    <select
+                      id="project-type-select"
+                      value={projectTypeOverride}
+                      onChange={(e) =>
+                        handleProjectTypeChange(
+                          e.target.value as "" | ProjectType
+                        )
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none"
+                    >
+                      {PROJECT_TYPES.map((opt) => (
+                        <option key={opt.value || "auto"} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isAnalyzing}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        <span>Analyzing...</span>
+                      </>
+                    ) : (
+                      <span>{analysis ? "Re-analyze Request" : "Analyze Request"}</span>
+                    )}
+                  </button>
+                </div>
+
+                {analyzeError && (
+                  <p className="text-xs font-medium text-red-700" role="alert">
+                    {analyzeError}
+                  </p>
+                )}
+              </form>
+
+              {analysis && analyzedText && (
+                <div className="pt-4 border-t border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-slate-700">
+                      Quote Evidence Map
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowHighlightView((v) => !v)}
+                      className="text-xs font-medium text-blue-800 hover:underline whitespace-nowrap shrink-0"
+                    >
+                      {showHighlightView ? "Hide highlights" : "Show highlights"}
+                    </button>
+                  </div>
+                  {showHighlightView && (
+                    <>
+                      <HighlightedEvidenceText
+                        text={analyzedText}
+                        items={analysis.items}
+                        sourceFilter="initial"
+                        selectedItemId={selectedItemId}
+                        onSelectItem={(id) => {
+                          setSelectedItemId(id);
+                          setActiveTab("evidence");
+                        }}
+                      />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-200 border border-emerald-500" />
+                          <span>Confirmed quote</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-amber-200 border border-amber-500" />
+                          <span>Unclear / vague term</span>
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {analysis && (
+              <ClientReplyPanel
+                isUpdating={isUpdating}
+                error={updateError}
+                lastReplyText={lastReplyText}
+                onSubmitReply={handleUpdateWithReply}
+              />
+            )}
+          </div>
+
+          {/* Right Column: Structured Brief, Evidence & Questions */}
+          <div className="lg:col-span-7 space-y-5">
+            {isAnalyzing && !analysis ? (
+              <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4 animate-pulse">
+                <div className="h-5 w-48 rounded bg-slate-200" />
+                <div className="h-20 w-full rounded bg-slate-100" />
+                <div className="h-20 w-full rounded bg-slate-100" />
+                <div className="h-20 w-full rounded bg-slate-100" />
+              </div>
+            ) : !analysis ? (
+              <div className="rounded-lg border border-slate-200 bg-white p-10 text-center space-y-3">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700">
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h2 className="font-display text-lg font-semibold text-slate-900">
+                  Ready for your first client message
+                </h2>
+                <p className="mx-auto max-w-md text-sm text-slate-600 leading-relaxed">
+                  Paste a client request on the left or choose one of the samples to see verified quotes, flagged ambiguities, a confirmed-only draft brief, and prioritised questions.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Clean Unboxed Typographic Summary Strip */}
+                <div className="rounded-lg border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="font-semibold text-slate-900">
+                      {PROJECT_TYPE_LABELS[analysis.projectType]} Project
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="text-emerald-700 font-medium tabular-nums">
+                      {confirmedCount} Confirmed
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="text-amber-700 font-medium tabular-nums">
+                      {unclearCount} Unclear
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="text-red-700 font-medium tabular-nums">
+                      {missingCount} Missing
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+                    <ShieldCheck
+                      className="h-4 w-4 text-slate-600 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {analysis.aiUsed ? "Rules + Verified AI" : "Rules Engine"}
+                      {analysis.rejectedCount > 0
+                        ? ` · ${analysis.rejectedCount} unquoted claim${analysis.rejectedCount === 1 ? "" : "s"} blocked`
+                        : ""}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Primary Workspace Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Brief workspace views"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "evidence"}
+                    onClick={() => setActiveTab("evidence")}
+                    className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                      activeTab === "evidence"
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Evidence & Gaps ({analysis.items.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "brief"}
+                    onClick={() => setActiveTab("brief")}
+                    className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      activeTab === "brief"
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Draft Brief & Checklist
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "questions"}
+                    onClick={() => setActiveTab("questions")}
+                    className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                      activeTab === "questions"
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Client Questions ({clientQuestionCount})
+                  </button>
+                </div>
+
+                {activeTab === "evidence" && (
+                  <EvidencePanel
+                    items={analysis.items}
+                    selectedItemId={selectedItemId}
+                    onSelectItem={setSelectedItemId}
+                    onUpdateItem={handleUpdateItem}
+                    onDeleteItem={handleDeleteItem}
+                  />
+                )}
+
+                {activeTab === "brief" && (
+                  <DraftBriefPanel analysis={analysis} />
+                )}
+
+                {activeTab === "questions" && (
+                  <QuestionsPanel
+                    items={analysis.items}
+                    projectType={analysis.projectType}
+                    onUpdateItem={handleUpdateItem}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

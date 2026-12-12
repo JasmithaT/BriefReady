@@ -1,0 +1,290 @@
+[
+  {
+    "term": "modern",
+    "category": "style",
+    "title": "Undefined visual style: \"modern\"",
+    "note": "\"Modern\" means different things to different clients (editorial typography, bold gradients, minimalist Swiss grid, etc.).",
+    "question": "Can you share 2–3 examples or links that capture what \"modern\" looks like to you?",
+    "priority": 2
+  },
+  {
+    "term": "clean",
+    "category": "style",
+    "title": "Subjective aesthetic: \"clean\"",
+    "note": "Clients often say \"clean\" when they mean low-clutter, specific whitespace density, or restrained colors.",
+    "question": "What does \"clean\" mean for this project—minimal text, neutral colors, or a specific layout reference?",
+    "priority": 3
+  },
+  {
+    "term": "simple",
+    "category": "scope",
+    "title": "Unbounded scope: \"simple\"",
+    "note": "\"Simple\" hides assumptions about features, integrations, and edge cases.",
+    "question": "Which exact features or screens are included in a \"simple\" version, and what can wait for later?",
+    "priority": 1
+  },
+  {
+    "term": "minimal",
+    "category": "style",
+    "title": "Subjective visual direction: \"minimal\"",
+    "note": "\"Minimal\" can refer to visual styling or stripped-back functionality.",
+    "question": "When you say \"minimal\", do you mean the visual design, fewer features, or both?",
+    "priority": 2
+  },
+  {
+    "term": "minimalist",
+    "category": "style",
+    "title": "Subjective visual direction: \"minimalist\"",
+    "note": "Without reference examples, minimalist aesthetics can look bare to a client expecting rich imagery.",
+    "question": "Are there any \"minimalist\" brands or sites you'd like to use as a visual benchmark?",
+    "priority": 3
+  },
+  {
+    "term": "professional",
+    "category": "style",
+    "title": "Undefined standard: \"professional\"",
+    "note": "\"Professional\" varies widely by industry (corporate vs. boutique studio vs. technical).",
+    "question": "What tone or audience should the \"professional\" look appeal to—corporate buyers, consumers, or peers?",
+    "priority": 3
+  },
+  {
+    "term": "nice",
+    "category": "style",
+    "title": "Subjective quality term: \"nice\"",
+    "note": "\"Nice\" gives no actionable acceptance criteria for review or sign-off.",
+    "question": "What specific qualities or examples would make the final result feel \"nice\" to you?",
+    "priority": 3
+  },
+  {
+    "term": "beautiful",
+    "category": "style",
+    "title": "Subjective quality term: \"beautiful\"",
+    "note": "Aesthetic judgment without concrete references risks subjective revision loops.",
+    "question": "Could you share 2–3 reference pieces you find \"beautiful\" so we align on direction before designing?",
+    "priority": 2
+  },
+  {
+    "term": "attractive",
+    "category": "style",
+    "title": "Subjective quality term: \"attractive\"",
+    "note": "Does not define color palette, typography, or imagery expectations.",
+    "question": "What visual style, colors, or examples would feel \"attractive\" to your target audience?",
+    "priority": 3
+  },
+  {
+    "term": "premium",
+    "category": "style",
+    "title": "Ambiguous positioning: \"premium\"",
+    "note": "\"Premium\" often implies custom photography, motion, or bespoke typography that affects budget.",
+    "question": "What makes the experience feel \"premium\" to you—custom photography, motion, editorial layout, or brand polish?",
+    "priority": 2
+  },
+  {
+    "term": "creative",
+    "category": "style",
+    "title": "Open-ended direction: \"creative\"",
+    "note": "\"Creative\" leaves wide room for misunderstanding between safe/conventional and experimental work.",
+    "question": "How bold or experimental can the \"creative\" direction be within your brand guidelines?",
+    "priority": 3
+  },
+  {
+    "term": "cinematic",
+    "category": "style",
+    "title": "Production ambiguity: \"cinematic\"",
+    "note": "\"Cinematic\" may imply color grading, sound design, slow pacing, or custom motion graphics.",
+    "question": "When you say \"cinematic\", do you have 1–2 reference videos showing the pacing, lighting, or sound style you expect?",
+    "priority": 2
+  },
+  {
+    "term": "user-friendly",
+    "category": "feature",
+    "title": "Unmeasured usability goal: \"user-friendly\"",
+    "note": "Usability depends on who the user is, their device, and which key task they need to complete.",
+    "question": "Who is the primary user, and what is the #1 action that must be effortless for them?",
+    "priority": 2
+  },
+  {
+    "term": "easy",
+    "category": "scope",
+    "title": "Unverified complexity assumption: \"easy\"",
+    "note": "Clients often underestimate technical or content setup required for an \"easy\" workflow.",
+    "question": "Which exact tasks do you expect to be \"easy\" (for visitors, or for your team managing updates)?",
+    "priority": 2
+  },
+  {
+    "term": "fast",
+    "category": "date",
+    "title": "Unbounded speed/timeline: \"fast\"",
+    "note": "\"Fast\" could refer to delivery turnaround or technical loading performance.",
+    "question": "When you say \"fast\", do you mean a specific launch deadline or page-load/app performance targets?",
+    "priority": 1
+  },
+  {
+    "term": "quick",
+    "category": "date",
+    "title": "Unbounded timeline: \"quick\"",
+    "note": "No calendar date or turnaround window is attached to \"quick\".",
+    "question": "What exact date or timeframe does \"quick\" mean for your first draft and final delivery?",
+    "priority": 1
+  },
+  {
+    "term": "quickly",
+    "category": "date",
+    "title": "Unbounded timeline: \"quickly\"",
+    "note": "\"Quickly\" does not give a real deadline or milestone schedule.",
+    "question": "What exact date does \"quickly\" mean for launch or first review?",
+    "priority": 1
+  },
+  {
+    "term": "asap",
+    "category": "date",
+    "title": "Urgent but unspecified deadline: \"ASAP\"",
+    "note": "\"ASAP\" creates urgency without a concrete delivery date or approval turnaround.",
+    "question": "What is the actual hard deadline behind \"ASAP\", and how quickly can you review drafts?",
+    "priority": 1
+  },
+  {
+    "term": "urgent",
+    "category": "date",
+    "title": "Unspecified urgent deadline: \"urgent\"",
+    "note": "Urgency may require rush fees or reduced scope unless a hard date is confirmed.",
+    "question": "What exact date must this be completed by, and is there flexibility on scope to hit that date?",
+    "priority": 1
+  },
+  {
+    "term": "soon",
+    "category": "date",
+    "title": "Vague timeframe: \"soon\"",
+    "note": "\"Soon\" could mean 3 days or 6 weeks depending on the client's calendar.",
+    "question": "What specific calendar date or week does \"soon\" refer to?",
+    "priority": 1
+  },
+  {
+    "term": "this week",
+    "category": "date",
+    "title": "Imprecise deadline: \"this week\"",
+    "note": "\"This week\" lacks an exact day, time zone, and milestone definition (first draft vs. final).",
+    "question": "Which exact day this week do you need this, and is that for the first draft or final launch?",
+    "priority": 1
+  },
+  {
+    "term": "cheap",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"cheap\"",
+    "note": "\"Cheap\" signals price sensitivity without stating an actual budget range.",
+    "question": "What exact budget range are you working with so I can propose a realistic scope?",
+    "priority": 1
+  },
+  {
+    "term": "affordable",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"affordable\"",
+    "note": "\"Affordable\" is relative and cannot be quoted against without a dollar range.",
+    "question": "What budget range feels \"affordable\" for this project?",
+    "priority": 1
+  },
+  {
+    "term": "reasonable",
+    "category": "budget",
+    "title": "Subjective budget expectation: \"reasonable\"",
+    "note": "Different clients expect very different price tiers under \"reasonable\".",
+    "question": "To make sure we're aligned, what budget range do you consider \"reasonable\" for this work?",
+    "priority": 1
+  },
+  {
+    "term": "scalable",
+    "category": "constraint",
+    "title": "Unbounded technical requirement: \"scalable\"",
+    "note": "\"Scalable\" could mean modular content, 1,000 users, or multi-region high-concurrency infrastructure.",
+    "question": "What traffic, user volume, or future expansion should the \"scalable\" architecture support?",
+    "priority": 2
+  },
+  {
+    "term": "secure",
+    "category": "constraint",
+    "title": "Unscoped security expectation: \"secure\"",
+    "note": "Standard HTTPS/auth differs drastically from compliance audits (SOC 2, HIPAA, PCI).",
+    "question": "What specific security or compliance requirements (e.g., auth, GDPR, HIPAA, SSO) apply to \"secure\"?",
+    "priority": 2
+  },
+  {
+    "term": "seo-friendly",
+    "category": "feature",
+    "title": "Ambiguous SEO scope: \"SEO-friendly\"",
+    "note": "Could mean basic meta tags and semantic HTML, or full keyword research and content strategy.",
+    "question": "Does \"SEO-friendly\" mean technical setup (meta tags, sitemap, speed) or keyword research and copywriting too?",
+    "priority": 2
+  },
+  {
+    "term": "etc",
+    "category": "scope",
+    "title": "Open-ended list: \"etc\"",
+    "note": "\"Etc\" leaves an open-ended tail of unlisted deliverables or features that causes scope creep.",
+    "question": "Could you list the remaining items covered by \"etc\" so every deliverable is explicitly priced and scoped?",
+    "priority": 1
+  },
+  {
+    "term": "and so on",
+    "category": "scope",
+    "title": "Open-ended list: \"and so on\"",
+    "note": "\"And so on\" implies additional unnamed items that must be enumerated before quoting.",
+    "question": "What exact items are included under \"and so on\"?",
+    "priority": 1
+  },
+  {
+    "term": "some",
+    "category": "scope",
+    "title": "Unquantified volume: \"some\"",
+    "note": "\"Some\" gives no count for estimating hours or unit pricing.",
+    "question": "How many exact items/pages/pieces does \"some\" mean?",
+    "priority": 1
+  },
+  {
+    "term": "a few",
+    "category": "scope",
+    "title": "Unquantified volume: \"a few\"",
+    "note": "\"A few\" could mean 2 or 6, changing effort and pricing.",
+    "question": "What is the exact number behind \"a few\"?",
+    "priority": 1
+  },
+  {
+    "term": "many",
+    "category": "scope",
+    "title": "Unquantified volume: \"many\"",
+    "note": "\"Many\" has no upper bound for estimation.",
+    "question": "Roughly how many items does \"many\" refer to (e.g. 10, 50, 200)?",
+    "priority": 1
+  },
+  {
+    "term": "several",
+    "category": "scope",
+    "title": "Unquantified volume: \"several\"",
+    "note": "\"Several\" leaves deliverable count ambiguous.",
+    "question": "What exact count does \"several\" represent here?",
+    "priority": 1
+  },
+  {
+    "term": "sleek",
+    "category": "style",
+    "title": "Subjective aesthetic: \"sleek\"",
+    "note": "Visual descriptors without examples are hard to verify at sign-off.",
+    "question": "Do you have 1–2 visual references that reflect the \"sleek\" feel you want?",
+    "priority": 3
+  },
+  {
+    "term": "basic",
+    "category": "scope",
+    "title": "Unbounded baseline: \"basic\"",
+    "note": "One client's \"basic\" includes CMS, analytics, and forms; another's is a single static page.",
+    "question": "Which exact deliverables and features must be included in the \"basic\" scope?",
+    "priority": 1
+  },
+  {
+    "term": "standard",
+    "category": "scope",
+    "title": "Assumed baseline: \"standard\"",
+    "note": "There is no universal \"standard\" feature set across projects.",
+    "question": "What specific items do you consider part of a \"standard\" package here?",
+    "priority": 2
+  }
+]

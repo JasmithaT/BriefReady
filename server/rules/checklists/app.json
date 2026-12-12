@@ -1,0 +1,82 @@
+[
+  {
+    "key": "platform",
+    "category": "constraint",
+    "title": "Target platforms (iOS, Android, Web)",
+    "note": "Platform choice dictates architecture, testing matrix, and cost.",
+    "question": "Which platforms must v1 support—iOS, Android, web browser, or cross-platform?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["ios", "android", "web app", "react native", "flutter", "iphone", "ipad", "desktop", "cross-platform"]
+  },
+  {
+    "key": "main_features",
+    "category": "feature",
+    "title": "Core user workflows & MVP features",
+    "note": "Every workflow needs clear boundaries between MVP and later phases.",
+    "question": "What are the 3–5 core user actions required for version 1?",
+    "priority": 1,
+    "settledByCategories": ["feature"],
+    "settledKeywords": ["login", "auth", "payments", "stripe", "notifications", "chat", "booking", "dashboard", "upload", "search"]
+  },
+  {
+    "key": "users_roles",
+    "category": "scope",
+    "title": "User types, roles & permissions",
+    "note": "Multi-role apps (admin, vendor, customer) multiply screens and access rules.",
+    "question": "Who are the different user roles (e.g. end users, admins, moderators) and what can each do?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["admin", "user role", "roles", "permissions", "moderator", "teacher", "student", "vendor", "buyer"]
+  },
+  {
+    "key": "backend_data",
+    "category": "constraint",
+    "title": "Backend, database & API integrations",
+    "note": "Clarifies whether an existing API/backend exists or must be built from scratch.",
+    "question": "Is there an existing backend/API or third-party service to integrate with, or does data storage need to be built from scratch?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["api", "database", "backend", "firebase", "supabase", "postgres", "existing backend", "rest api", "graphql"]
+  },
+  {
+    "key": "store_publishing",
+    "category": "deliverable",
+    "title": "App store publishing & accounts",
+    "note": "Apple App Store and Google Play require developer accounts and review time.",
+    "question": "Do you need App Store / Google Play submission included, and do you already have developer accounts?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["app store", "play store", "publish", "testflight", "apple developer", "google play"]
+  },
+  {
+    "key": "deadline",
+    "category": "date",
+    "title": "Target release date",
+    "note": "Needed to sequence design, development, QA, and store review.",
+    "question": "What is your target date for a working beta or public launch?",
+    "priority": 1,
+    "settledByCategories": ["date"],
+    "settledKeywords": []
+  },
+  {
+    "key": "budget",
+    "category": "budget",
+    "title": "Budget range",
+    "note": "Determines whether custom native, cross-platform, or no-code/MVP build fits.",
+    "question": "What budget range have you set aside for this version of the app?",
+    "priority": 1,
+    "settledByCategories": ["budget"],
+    "settledKeywords": []
+  },
+  {
+    "key": "revisions_signoff",
+    "category": "scope",
+    "title": "Testing, revisions & acceptance criteria",
+    "note": "Defines how bugs vs. new feature requests are handled before handoff.",
+    "question": "Who will run user acceptance testing, and what constitutes final sign-off?",
+    "priority": 3,
+    "settledByCategories": [],
+    "settledKeywords": ["uat", "acceptance", "sign-off", "sign off", "revisions", "qa"]
+  }
+]

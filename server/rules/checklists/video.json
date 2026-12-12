@@ -1,0 +1,72 @@
+[
+  {
+    "key": "length",
+    "category": "scope",
+    "title": "Final video duration",
+    "note": "A 30-second cut vs. a 5-minute explainer differs drastically in editing and pacing.",
+    "question": "What is the target runtime of the finished video (e.g. 30s, 60s, 3 min)?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["seconds", "sec", "minute", "minutes", "min", "runtime", "duration", "30s", "60s"]
+  },
+  {
+    "key": "footage_provider",
+    "category": "responsibility",
+    "title": "Footage, script & raw asset source",
+    "note": "Clarifies whether the client provides raw footage or if stock/shooting/scripting is needed.",
+    "question": "Will you supply all raw footage and script, or do you need stock footage, screen recording, or scriptwriting?",
+    "priority": 1,
+    "settledByCategories": ["responsibility"],
+    "settledKeywords": ["raw footage", "our footage", "send footage", "stock footage", "script", "screen recording", "shoot"]
+  },
+  {
+    "key": "platform_format",
+    "category": "deliverable",
+    "title": "Target platform, aspect ratio & resolution",
+    "note": "Vertical 9:16 Reels vs. 16:9 YouTube 4K exports require separate framing and cuts.",
+    "question": "Where will the video be published, and which aspect ratios/resolutions do you need (16:9, 9:16, 1:1, captions)?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["16:9", "9:16", "1:1", "4:5", "youtube", "tiktok", "reels", "instagram", "linkedin", "1080p", "4k", "mp4"]
+  },
+  {
+    "key": "music_voiceover",
+    "category": "feature",
+    "title": "Music licensing, SFX & voiceover",
+    "note": "Voiceover recording and licensed music tracks affect turnaround and cost.",
+    "question": "Do you need voiceover recording, licensed background music, sound design, or burned-in subtitles?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["voiceover", "voice-over", "vo", "narration", "music", "soundtrack", "sfx", "subtitles", "captions"]
+  },
+  {
+    "key": "revisions",
+    "category": "scope",
+    "title": "Revision rounds included",
+    "note": "Separates minor timing/text tweaks from structural recuts.",
+    "question": "How many rounds of edit revisions should we include?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["revision", "revisions", "cut", "cuts", "edits"]
+  },
+  {
+    "key": "deadline",
+    "category": "date",
+    "title": "Delivery deadline",
+    "note": "Rendering, review, and revision cycles require scheduled milestones.",
+    "question": "What date do you need the first cut and final export delivered?",
+    "priority": 1,
+    "settledByCategories": ["date"],
+    "settledKeywords": []
+  },
+  {
+    "key": "budget",
+    "category": "budget",
+    "title": "Budget range",
+    "note": "Determines motion graphics complexity and licensed asset budget.",
+    "question": "What budget range is allocated for this video project?",
+    "priority": 1,
+    "settledByCategories": ["budget"],
+    "settledKeywords": []
+  }
+]

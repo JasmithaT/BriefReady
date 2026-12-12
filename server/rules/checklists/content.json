@@ -1,0 +1,82 @@
+[
+  {
+    "key": "quantity",
+    "category": "scope",
+    "title": "Exact piece count",
+    "note": "Pricing and timeline depend on exact number of articles, emails, or pages.",
+    "question": "How many exact pieces of content do you need?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["article", "articles", "blog post", "blog posts", "emails", "pages", "pieces", "descriptions"]
+  },
+  {
+    "key": "length",
+    "category": "scope",
+    "title": "Word count or length per piece",
+    "note": "500-word summaries vs. 2,500-word researched guides require completely different effort.",
+    "question": "What target word count or length do you expect per piece?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["words", "word count", "short-form", "long-form", "characters", "minutes read"]
+  },
+  {
+    "key": "tone",
+    "category": "style",
+    "title": "Brand voice & tone",
+    "note": "Voice (authoritative, conversational, technical, playful) prevents rewrites.",
+    "question": "What tone of voice should the writing use, and can you share 1–2 sample pieces you like?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["tone", "voice", "casual", "formal", "technical", "conversational", "brand guide"]
+  },
+  {
+    "key": "keywords_topics",
+    "category": "scope",
+    "title": "Topics, briefs & SEO keywords",
+    "note": "Need to confirm whether topics/keywords are supplied or require research.",
+    "question": "Will you provide the topics, outlines, and target keywords, or should topic/SEO research be included?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["keyword", "keywords", "topic", "topics", "outline", "briefs", "seo research"]
+  },
+  {
+    "key": "audience",
+    "category": "scope",
+    "title": "Target audience",
+    "note": "Determines reading level, terminology, and call-to-action framing.",
+    "question": "Who is the primary reader/audience and what action should they take after reading?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["audience", "b2b", "b2c", "developers", "founders", "consumers", "executives", "beginners"]
+  },
+  {
+    "key": "revisions",
+    "category": "scope",
+    "title": "Revision rounds",
+    "note": "Protects against open-ended structural rewrites.",
+    "question": "How many rounds of edits per piece should we include?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["revision", "revisions", "edits", "round"]
+  },
+  {
+    "key": "deadline",
+    "category": "date",
+    "title": "Delivery schedule",
+    "note": "Establishes whether pieces are delivered all at once or on a weekly cadence.",
+    "question": "When do you need the first draft and final delivery (all at once or staggered)?",
+    "priority": 1,
+    "settledByCategories": ["date"],
+    "settledKeywords": []
+  },
+  {
+    "key": "budget",
+    "category": "budget",
+    "title": "Budget or rate expectation",
+    "note": "Aligns depth of research, interviews, and editing.",
+    "question": "What budget range or per-piece rate do you have in mind?",
+    "priority": 1,
+    "settledByCategories": ["budget"],
+    "settledKeywords": []
+  }
+]

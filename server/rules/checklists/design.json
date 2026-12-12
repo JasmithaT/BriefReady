@@ -1,0 +1,72 @@
+[
+  {
+    "key": "formats_sizes",
+    "category": "deliverable",
+    "title": "Exact deliverables, formats & dimensions",
+    "note": "Print vs. digital formats, aspect ratios, and editable source files affect scoping.",
+    "question": "Which exact file formats and sizes do you need delivered (e.g. SVG, PNG, PDF print-ready, Figma source)?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["svg", "png", "pdf", "figma", "ai", "eps", "psd", "1080x1080", "print-ready", "cmyk", "aspect ratio"]
+  },
+  {
+    "key": "concepts",
+    "category": "scope",
+    "title": "Number of initial design concepts",
+    "note": "Presenting 1 vs. 3 distinct creative directions changes exploration time.",
+    "question": "How many initial design concepts or directions would you like to review?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["concept", "concepts", "direction", "directions", "options"]
+  },
+  {
+    "key": "revisions",
+    "category": "scope",
+    "title": "Revision rounds included",
+    "note": "Sets clear boundaries for iteration without open-ended redesigns.",
+    "question": "How many revision rounds should be included in the quote?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["revision", "revisions", "round", "rounds"]
+  },
+  {
+    "key": "brand_assets",
+    "category": "responsibility",
+    "title": "Existing brand assets & guidelines",
+    "note": "Need to know if logos, fonts, or color palettes already exist or must be created.",
+    "question": "Do you have existing brand guidelines, fonts, logos, or copy we must use?",
+    "priority": 1,
+    "settledByCategories": ["responsibility"],
+    "settledKeywords": ["brand guidelines", "brand assets", "we have a logo", "existing logo", "fonts", "color palette"]
+  },
+  {
+    "key": "usage_rights",
+    "category": "constraint",
+    "title": "Usage channels & licensing",
+    "note": "Commercial print, packaging, paid ads, or font/stock licenses impact pricing.",
+    "question": "Where will these designs be used (web, social, packaging, paid ads, print), and do we need stock/font licenses?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["print", "packaging", "social media", "commercial", "license", "licensing", "merch", "billboard"]
+  },
+  {
+    "key": "deadline",
+    "category": "date",
+    "title": "Delivery deadline",
+    "note": "Needed to plan concept presentation and feedback turnaround.",
+    "question": "When do you need first concepts and final files delivered?",
+    "priority": 1,
+    "settledByCategories": ["date"],
+    "settledKeywords": []
+  },
+  {
+    "key": "budget",
+    "category": "budget",
+    "title": "Budget range",
+    "note": "Clarifies depth of exploration and deliverable count.",
+    "question": "What budget range are you targeting for this design project?",
+    "priority": 1,
+    "settledByCategories": ["budget"],
+    "settledKeywords": []
+  }
+]

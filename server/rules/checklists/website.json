@@ -1,0 +1,92 @@
+[
+  {
+    "key": "pages",
+    "category": "scope",
+    "title": "Exact page list and count",
+    "note": "Total page count and structure directly drive design and build effort.",
+    "question": "Which exact pages do you need (e.g. Home, About, Services, Pricing, Contact)?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": ["page", "pages", "landing page", "homepage", "one-pager", "single page", "sitemap", "home, about"]
+  },
+  {
+    "key": "features",
+    "category": "feature",
+    "title": "Required site features & integrations",
+    "note": "Interactive features (forms, booking, payments, CMS, blog) change scope significantly.",
+    "question": "Which specific features do you need—contact form, newsletter signup, booking, payments, or a CMS/blog?",
+    "priority": 1,
+    "settledByCategories": ["feature"],
+    "settledKeywords": ["contact form", "booking", "payment", "stripe", "checkout", "login", "cms", "blog", "newsletter", "ecommerce", "cart"]
+  },
+  {
+    "key": "content_provider",
+    "category": "responsibility",
+    "title": "Copy & imagery provider",
+    "note": "Need to confirm whether the client supplies final copy and photos or if creation is in scope.",
+    "question": "Will you provide all final text copy and images, or should copywriting/stock sourcing be included?",
+    "priority": 1,
+    "settledByCategories": ["responsibility"],
+    "settledKeywords": ["provide copy", "send the photos", "send photos", "i will write", "we have copy", "provide text", "copywriting included", "supply images"]
+  },
+  {
+    "key": "deadline",
+    "category": "date",
+    "title": "Target launch date",
+    "note": "A calendar launch date is needed to schedule milestones and review windows.",
+    "question": "What is your target launch date, and is it tied to an event or campaign?",
+    "priority": 1,
+    "settledByCategories": ["date"],
+    "settledKeywords": []
+  },
+  {
+    "key": "budget",
+    "category": "budget",
+    "title": "Approved budget range",
+    "note": "Helps tailor platform choice and customisation level to what is realistic.",
+    "question": "What budget range has been allocated for this website?",
+    "priority": 1,
+    "settledByCategories": ["budget"],
+    "settledKeywords": []
+  },
+  {
+    "key": "revisions",
+    "category": "scope",
+    "title": "Revision rounds included",
+    "note": "Unbounded revisions are the primary source of freelance scope creep.",
+    "question": "Does 2 rounds of revisions per milestone work for your team's review process?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["revision", "revisions", "round of edits", "rounds of edits", "feedback rounds"]
+  },
+  {
+    "key": "definition_of_done",
+    "category": "constraint",
+    "title": "Definition of done & final sign-off",
+    "note": "Clarifies who gives final approval and what constitutes project completion.",
+    "question": "Who holds final sign-off, and what defines \"launch-ready\" for you?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["sign-off", "sign off", "approval", "definition of done", "acceptance"]
+  },
+  {
+    "key": "domain_hosting",
+    "category": "constraint",
+    "title": "Domain, hosting & platform preference",
+    "note": "Determines tech stack (Webflow, WordPress, Shopify, custom) and account ownership.",
+    "question": "Do you already own a domain and hosting/CMS account, or do you have a platform preference?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["domain", "hosting", "webflow", "wordpress", "shopify", "squarespace", "wix", "vercel", "netlify", "godaddy", "cloudflare"]
+  },
+  {
+    "key": "style_references",
+    "category": "style",
+    "title": "Visual style references & brand assets",
+    "note": "Concrete references prevent subjective misalignment during visual design.",
+    "question": "Do you have existing brand guidelines/logo files, plus 2–3 reference websites you like?",
+    "priority": 3,
+    "settledByCategories": [],
+    "settledKeywords": ["brand guidelines", "style guide", "existing logo", "we have a logo", "reference site", "like https://", "color palette"]
+  }
+]

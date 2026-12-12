@@ -1,0 +1,62 @@
+[
+  {
+    "key": "deliverable_format",
+    "category": "deliverable",
+    "title": "Exact deliverables & final format",
+    "note": "Every engagement needs concrete files or outcomes that define completion.",
+    "question": "What exact deliverables and file formats do you expect at handoff?",
+    "priority": 1,
+    "settledByCategories": ["deliverable"],
+    "settledKeywords": []
+  },
+  {
+    "key": "scope_boundaries",
+    "category": "scope",
+    "title": "Quantities & scope boundaries",
+    "note": "Explicit counts and boundaries prevent open-ended extra requests.",
+    "question": "What is the exact quantity/scope of work included, and is anything explicitly out of scope?",
+    "priority": 1,
+    "settledByCategories": [],
+    "settledKeywords": []
+  },
+  {
+    "key": "client_inputs",
+    "category": "responsibility",
+    "title": "Client-supplied assets & dependencies",
+    "note": "Work cannot start smoothly without knowing what the client will provide and when.",
+    "question": "What materials, access, or information will you provide before work begins?",
+    "priority": 1,
+    "settledByCategories": ["responsibility"],
+    "settledKeywords": []
+  },
+  {
+    "key": "deadline",
+    "category": "date",
+    "title": "Target deadline",
+    "note": "A specific date is needed to plan milestones and availability.",
+    "question": "What exact date do you need this completed by?",
+    "priority": 1,
+    "settledByCategories": ["date"],
+    "settledKeywords": []
+  },
+  {
+    "key": "budget",
+    "category": "budget",
+    "title": "Budget range",
+    "note": "Ensures proposed approach matches available budget.",
+    "question": "What budget range are you working with for this project?",
+    "priority": 1,
+    "settledByCategories": ["budget"],
+    "settledKeywords": []
+  },
+  {
+    "key": "revisions_approval",
+    "category": "scope",
+    "title": "Revisions & approval process",
+    "note": "Clarifies feedback rounds and who signs off on completion.",
+    "question": "How many revision rounds do you expect, and who gives final approval?",
+    "priority": 2,
+    "settledByCategories": [],
+    "settledKeywords": ["revision", "revisions", "approval", "sign-off"]
+  }
+]
