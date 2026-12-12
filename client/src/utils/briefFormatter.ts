@@ -143,6 +143,160 @@ function formatConfirmedLines(items: Item[]): string[] {
   );
 }
 
+export interface EditableBriefFields {
+  overview: string;
+  confirmedScope: string;
+  requiredFeatures: string;
+  pagesAndDeliverables: string;
+  existingContext: string;
+  contentResponsibilities: string;
+  deadline: string;
+  budget: string;
+  definitionOfDone: string;
+  notes: string;
+}
+
+function itemsToEditableText(items: Item[]): string {
+  if (items.length === 0) return "To be confirmed";
+  return items
+    .map((item) =>
+      item.quote ? `${item.title} (Evidence: "${item.quote}")` : item.title
+    )
+    .join("\n");
+}
+
+export function buildEditableBriefFields(analysis: Analysis): EditableBriefFields {
+  const sections = buildConfirmedBriefSections(analysis);
+  const confirmedCount = analysis.items.filter((i) => i.status === "confirmed").length;
+
+  const confirmedScopeOnly = sections.scopeAndFeatures.filter(
+    (i) => i.category === "scope"
+  );
+  const confirmedFeaturesOnly = sections.scopeAndFeatures.filter(
+    (i) => i.category === "feature"
+  );
+  const definitionOfDoneItems = sections.constraintsAndStyle.filter((i) =>
+    /\b(?:sign-?off|approval|definition\s+of\s+done|acceptance|launch-?ready)\b/i.test(
+      `${i.title} ${i.quote ?? ""}`
+    )
+  );
+
+  return {
+    overview: `${sections.projectTypeLabel} project brief built strictly from confirmed client statements (${confirmedCount} confirmed, ${sections.openItemsCount} to be confirmed).`,
+    confirmedScope: itemsToEditableText(confirmedScopeOnly),
+    requiredFeatures: itemsToEditableText(confirmedFeaturesOnly),
+    pagesAndDeliverables: itemsToEditableText(sections.deliverables),
+    existingContext: itemsToEditableText(sections.existingContext),
+    contentResponsibilities: itemsToEditableText(sections.responsibilities),
+    deadline: itemsToEditableText(sections.timeline),
+    budget: itemsToEditableText(sections.budget),
+    definitionOfDone: itemsToEditableText(definitionOfDoneItems),
+    notes: "",
+  };
+}
+
+function formatEditableSectionLines(value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) return ["- To be confirmed"];
+  return trimmed
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => (line.startsWith("-") ? line : `- ${line}`));
+}
+
+export function formatEditableBriefMarkdown(
+  analysis: Analysis,
+  fields: EditableBriefFields,
+  customDeliverables: string[] = []
+): string {
+  const sections = buildConfirmedBriefSections(analysis);
+
+  const deliverableLines =
+    sections.deliverables.length > 0 || customDeliverables.length > 0
+      ? [
+          ...sections.deliverables.map((item) =>
+            item.quote
+              ? `- [ ] ${item.title} (Evidence: "${item.quote}")`
+              : `- [ ] ${item.title}`
+          ),
+          ...customDeliverables.map((line) => `- [ ] ${line}`),
+        ]
+      : ["- [ ] To be confirmed"];
+
+  const unresolved = analysis.items.filter((i) => i.status !== "confirmed");
+  const unresolvedLines =
+    unresolved.length > 0
+      ? unresolved.map(
+          (i) =>
+            `- ${i.title}: To be confirmed${i.quote ? ` (Flagged from: "${i.quote}")` : ""}`
+        )
+      : ["- None — all tracked items confirmed."];
+
+  const lines = [
+    `# Project Brief — ${sections.projectTypeLabel}`,
+    `Status: ${sections.openItemsCount > 0 ? "Draft (Items To be confirmed)" : "Confirmed"}`,
+    "",
+    "## Project Overview",
+    fields.overview.trim() || "To be confirmed",
+    "",
+    "## Pages & Deliverables",
+    ...formatEditableSectionLines(fields.pagesAndDeliverables),
+    "",
+    "## Confirmed Scope",
+    ...formatEditableSectionLines(fields.confirmedScope),
+    "",
+    "## Required Features",
+    ...formatEditableSectionLines(fields.requiredFeatures),
+    "",
+    "## Existing Project Context",
+    ...formatEditableSectionLines(fields.existingContext),
+    "",
+    "## Content Responsibilities",
+    ...formatEditableSectionLines(fields.contentResponsibilities),
+    "",
+    "## Deadline",
+    ...formatEditableSectionLines(fields.deadline),
+    "",
+    "## Budget",
+    ...formatEditableSectionLines(fields.budget),
+    "",
+    "## Definition of Done",
+    ...formatEditableSectionLines(fields.definitionOfDone),
+  ];
+
+  if (fields.notes.trim()) {
+    lines.push("", "## Notes", ...formatEditableSectionLines(fields.notes));
+  }
+
+  lines.push(
+    "",
+    "## Confirmed Deliverables Checklist",
+    ...deliverableLines,
+    "",
+    "## Unresolved Items (To be confirmed)",
+    ...unresolvedLines
+  );
+
+  return lines.join("\n");
+}
+
+export function computeChecklistProgress(
+  taskIds: string[],
+  checkedMap: Record<string, boolean>
+): { total: number; completed: number; percentage: number } {
+  const total = taskIds.length;
+  if (total === 0) {
+    return { total: 0, completed: 0, percentage: 0 };
+  }
+  const completed = taskIds.filter((id) => Boolean(checkedMap[id])).length;
+  return {
+    total,
+    completed,
+    percentage: Math.round((completed / total) * 100),
+  };
+}
+
 export function formatDraftBriefMarkdown(
   analysis: Analysis,
   customDeliverables: string[] = []

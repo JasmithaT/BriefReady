@@ -2,9 +2,12 @@ import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   buildConfirmedBriefSections,
+  buildEditableBriefFields,
+  computeChecklistProgress,
   formatClientQuestionsEmail,
   formatDeliverablesChecklistText,
   formatDraftBriefMarkdown,
+  formatEditableBriefMarkdown,
 } from "../../client/src/utils/briefFormatter.ts";
 import { deduplicateClientQuestions } from "../../shared/questionDeduplicator.ts";
 import { createApp } from "../app.ts";
@@ -690,4 +693,108 @@ describe("Clarification Question Generation & Cross-Checking", () => {
   });
 });
 
+describe("Editable Brief Sections, Checklist Progress & Client Reply Verification", () => {
+  it("builds editable brief sections with To be confirmed defaults and renders edited markdown without mutating original items", async () => {
+    const text =
+      "We already have a WordPress website. We need a mobile app with user login and Stripe payments.";
+    const analysis = await analyzeRequest({ text, disableAi: true });
+    const snapshot = JSON.stringify(analysis.items);
+
+    const fields = buildEditableBriefFields(analysis);
+    expect(fields.deadline).toBe("To be confirmed");
+    expect(fields.budget).toBe("To be confirmed");
+    expect(fields.existingContext.toLowerCase()).toContain("wordpress");
+    expect(fields.pagesAndDeliverables.toLowerCase()).toContain("mobile app");
+
+    const editedFields = {
+      ...fields,
+      notes: "Client prefers weekly status emails.",
+      definitionOfDone: "Published to TestFlight and Play Store internal track.",
+    };
+    const markdown = formatEditableBriefMarkdown(analysis, editedFields, [
+      "QA device matrix check",
+    ]);
+
+    expect(markdown).toContain("## Existing Project Context");
+    expect(markdown).toContain("## Notes");
+    expect(markdown).toContain("Client prefers weekly status emails.");
+    expect(markdown).toContain(
+      "Published to TestFlight and Play Store internal track."
+    );
+    expect(markdown).toContain("- [ ] QA device matrix check");
+    expect(markdown).toContain("- To be confirmed");
+    // Must not alter original analysis evidence items
+    expect(JSON.stringify(analysis.items)).toBe(snapshot);
+  });
+
+  it("computes deliverables checklist progress accurately", () => {
+    expect(computeChecklistProgress([], {})).toEqual({
+      total: 0,
+      completed: 0,
+      percentage: 0,
+    });
+
+    expect(
+      computeChecklistProgress(["t1", "t2", "t3", "t4"], {
+        t1: true,
+        t3: true,
+      })
+    ).toEqual({
+      total: 4,
+      completed: 2,
+      percentage: 50,
+    });
+  });
+
+  it("keeps vague client replies unclear, keeps unanswered items missing, and preserves original confirmed items", async () => {
+    const originalText =
+      "We need a 5-page website with a contact form. Budget is unclear.";
+    const initial = await analyzeRequest({ text: originalText, disableAi: true });
+
+    const vagueReply = "We want to keep pricing affordable and launch soon.";
+    const updated = await updateAnalysisWithReply({
+      originalText,
+      replyText: vagueReply,
+      existingAnalysis: initial,
+      disableAi: true,
+    });
+
+    // Original confirmed items must still be present
+    expect(
+      updated.items.some(
+        (i) =>
+          i.status === "confirmed" &&
+          (i.quote ?? "").toLowerCase().includes("contact form")
+      )
+    ).toBe(true);
+
+    // Vague terms from reply must remain unclear with reply offsets, never promoted to confirmed budget/date
+    expect(
+      updated.items.some((i) => i.status === "confirmed" && i.category === "budget")
+    ).toBe(false);
+    expect(
+      updated.items.some((i) => i.status === "confirmed" && i.category === "date")
+    ).toBe(false);
+
+    const replyUnclear = updated.items.filter(
+      (i) => i.source === "client-reply" && i.status === "unclear"
+    );
+    expect(replyUnclear.length).toBeGreaterThanOrEqual(2);
+    expect(
+      replyUnclear.every(
+        (i) =>
+          typeof i.start === "number" &&
+          typeof i.end === "number" &&
+          vagueReply.slice(i.start, i.end) === i.quote
+      )
+    ).toBe(true);
+
+    // Unanswered budget/deadline checklists must still be missing
+    const missingCats = updated.items
+      .filter((i) => i.status === "missing")
+      .map((i) => i.category);
+    expect(missingCats).toContain("budget");
+    expect(missingCats).toContain("date");
+  });
+});
 

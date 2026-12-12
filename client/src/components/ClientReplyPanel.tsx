@@ -1,10 +1,15 @@
 import React, { useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import type { Item } from "../../../shared/schema.ts";
+import { HighlightedEvidenceText } from "./HighlightedEvidenceText.tsx";
 
 interface ClientReplyPanelProps {
   isUpdating: boolean;
   error: string | null;
   lastReplyText: string | null;
+  items: Item[];
+  selectedItemId: string | null;
+  onSelectItem: (id: string) => void;
   onSubmitReply: (replyText: string) => Promise<void>;
 }
 
@@ -12,6 +17,9 @@ export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
   isUpdating,
   error,
   lastReplyText,
+  items,
+  selectedItemId,
+  onSelectItem,
   onSubmitReply,
 }) => {
   const [replyText, setReplyText] = useState("");
@@ -23,17 +31,28 @@ export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
     setReplyText("");
   };
 
+  const replyConfirmedItems = items.filter(
+    (item) => item.source === "client-reply" && item.status === "confirmed"
+  );
+  const replyUnclearItems = items.filter(
+    (item) => item.source === "client-reply" && item.status === "unclear"
+  );
+  const remainingMissingCount = items.filter(
+    (item) => item.status === "missing"
+  ).length;
+
   return (
     <section
       aria-label="Incorporate client reply"
-      className="rounded-lg border border-slate-200 bg-white p-4 space-y-3"
+      className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 shadow-xs"
     >
       <div>
         <h2 className="text-sm font-semibold text-slate-900">
           Incorporate Client Reply
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          Paste what the client answered to promote confirmed details and clear resolved gaps.
+          Paste what the client answered to promote quote-supported facts, keep
+          vague answers marked unclear, and preserve your original request.
         </p>
       </div>
 
@@ -73,13 +92,72 @@ export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
       </form>
 
       {lastReplyText && (
-        <div className="pt-2 border-t border-slate-200">
-          <p className="text-xs font-medium text-slate-500 mb-1">
-            Last incorporated client reply:
-          </p>
-          <p className="rounded-md bg-slate-50 p-2.5 text-xs text-slate-700 whitespace-pre-wrap">
-            {lastReplyText}
-          </p>
+        <div className="pt-3 border-t border-slate-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-700">
+              Latest Client Reply Evidence
+            </span>
+            <span className="text-slate-500 tabular-nums">
+              {replyConfirmedItems.length} promoted · {replyUnclearItems.length}{" "}
+              unclear · {remainingMissingCount} missing
+            </span>
+          </div>
+
+          <HighlightedEvidenceText
+            text={lastReplyText}
+            items={items}
+            sourceFilter="client-reply"
+            selectedItemId={selectedItemId}
+            onSelectItem={onSelectItem}
+          />
+
+          {(replyConfirmedItems.length > 0 || replyUnclearItems.length > 0) && (
+            <ul className="space-y-1.5 text-xs">
+              {replyConfirmedItems.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-start gap-2 text-slate-700"
+                >
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 text-emerald-700 mt-0.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="font-medium text-slate-900">
+                      {item.title}
+                    </strong>
+                    {item.quote && (
+                      <span className="ml-1.5 text-slate-500">
+                        [{item.start ?? 0}..{item.end ?? item.quote.length}] "
+                        {item.quote}"
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+              {replyUnclearItems.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-start gap-2 text-slate-700"
+                >
+                  <AlertTriangle
+                    className="h-3.5 w-3.5 text-amber-700 mt-0.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="font-medium text-amber-900">
+                      {item.title}
+                    </strong>
+                    {item.quote && (
+                      <span className="ml-1.5 text-slate-500">
+                        (Remains unclear: "{item.quote}")
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>

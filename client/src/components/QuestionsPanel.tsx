@@ -20,19 +20,19 @@ const PRIORITY_GROUPS: Array<{
 }> = [
   {
     priority: 1,
-    heading: "Must clarify first",
+    heading: "P1 — Must answer first",
     description:
       "Core scope, timeline, and budget blockers needed before estimating.",
   },
   {
     priority: 2,
-    heading: "Needed before quoting",
+    heading: "P2 — Needed before quoting",
     description:
       "Clarifications that prevent mid-project revisions or surprises.",
   },
   {
     priority: 3,
-    heading: "Helpful follow-up details",
+    heading: "P3 — Can follow",
     description:
       "Additional details you can settle during onboarding or kickoff.",
   },
@@ -69,6 +69,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftQuestion, setDraftQuestion] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedSingleId, setCopiedSingleId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedIds(new Set(deduplicatedQuestions.map((q) => q.id)));
@@ -96,6 +97,12 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
     await navigator.clipboard.writeText(email);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleCopySingleQuestion = async (id: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedSingleId(id);
+    setTimeout(() => setCopiedSingleId((curr) => (curr === id ? null : curr)), 1800);
   };
 
   const startEdit = (id: string, currentText: string) => {
@@ -148,7 +155,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
           ) : (
             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          <span>{copied ? "Message Copied" : "Copy Client Message"}</span>
+          <span>{copied ? "Questions Copied" : "Copy All Questions"}</span>
         </button>
       </div>
 
@@ -258,14 +265,35 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                     </div>
 
                     {!isEditing && (
-                      <button
-                        type="button"
-                        onClick={() => startEdit(q.id, displayQuestion)}
-                        aria-label={`Edit question for ${q.title}`}
-                        className="rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopySingleQuestion(q.id, displayQuestion)
+                          }
+                          aria-label={`Copy question for ${q.title}`}
+                          title="Copy question"
+                          className="inline-flex items-center gap-1 rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                        >
+                          {copiedSingleId === q.id ? (
+                            <Check
+                              className="h-3.5 w-3.5 text-emerald-700"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(q.id, displayQuestion)}
+                          aria-label={`Edit question for ${q.title}`}
+                          title="Edit question"
+                          className="rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 );
