@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -19,7 +19,8 @@ import { HighlightedEvidenceText } from "./components/HighlightedEvidenceText.ts
 import { LandingPage } from "./components/LandingPage.tsx";
 import { QuestionsPanel } from "./components/QuestionsPanel.tsx";
 import {
-  formatDraftBriefMarkdown,
+  buildEditableBriefFields,
+  formatEditableBriefMarkdown,
   PROJECT_TYPE_LABELS,
   SAMPLE_REQUESTS,
 } from "./utils/briefFormatter.ts";
@@ -43,6 +44,7 @@ export default function App() {
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
 
   const [requestText, setRequestText] = useState("");
+  const [pastedRequestText, setPastedRequestText] = useState("");
   const [analyzedText, setAnalyzedText] = useState("");
   const [projectTypeOverride, setProjectTypeOverride] = useState<"" | ProjectType>("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -55,6 +57,7 @@ export default function App() {
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [lastReplyText, setLastReplyText] = useState<string | null>(null);
   const [copiedTopBrief, setCopiedTopBrief] = useState(false);
+  const latestBriefMarkdownRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -132,7 +135,9 @@ export default function App() {
       );
 
       setAnalysis(data);
+      setPastedRequestText(textToAnalyze);
       setAnalyzedText(trimmed);
+      latestBriefMarkdownRef.current = null;
       setLastReplyText(null);
       setSelectedItemId(null);
       setShowHighlightView(true);
@@ -179,6 +184,7 @@ export default function App() {
       );
 
       setAnalysis(data);
+      latestBriefMarkdownRef.current = null;
       setLastReplyText(replyText);
       setSelectedItemId(null);
     } catch (err) {
@@ -223,9 +229,11 @@ export default function App() {
 
   const handleReset = () => {
     setRequestText("");
+    setPastedRequestText("");
     setAnalyzedText("");
     setProjectTypeOverride("");
     setAnalysis(null);
+    latestBriefMarkdownRef.current = null;
     setLastReplyText(null);
     setSelectedItemId(null);
     setAnalyzeError(null);
@@ -299,7 +307,14 @@ export default function App() {
       await runAnalyze(firstSample.text, "");
       return;
     }
-    const markdown = formatDraftBriefMarkdown(analysis);
+    const markdown =
+      latestBriefMarkdownRef.current ??
+      formatEditableBriefMarkdown(
+        analysis,
+        buildEditableBriefFields(analysis),
+        [],
+        pastedRequestText || analyzedText
+      );
     await navigator.clipboard.writeText(markdown);
     setCopiedTopBrief(true);
     setTimeout(() => setCopiedTopBrief(false), 1800);
@@ -872,7 +887,13 @@ export default function App() {
                     )}
 
                     {activeTab === "brief" && (
-                      <DraftBriefPanel analysis={analysis} />
+                      <DraftBriefPanel
+                        analysis={analysis}
+                        originalText={pastedRequestText || analyzedText}
+                        onBriefTextChange={(markdown) => {
+                          latestBriefMarkdownRef.current = markdown;
+                        }}
+                      />
                     )}
 
                     {activeTab === "questions" && (

@@ -133,11 +133,64 @@ function pickBetterConfirmedItem(existing: Item, incoming: Item): Item {
     return incoming;
   }
 
+  // Prefer narrower clean deliverable noun for website deliverables so vague adjectives aren't included
+  if (
+    existing.category === "deliverable" &&
+    incoming.category === "deliverable" &&
+    /\b(?:website|web\s+site)\b/i.test(existing.quote ?? "") &&
+    /\b(?:website|web\s+site)\b/i.test(incoming.quote ?? "")
+  ) {
+    if (incomingQuoteLen < existingQuoteLen) {
+      return incoming;
+    }
+    return existing;
+  }
+
   // Prefer rules or longer more descriptive quote if same concept
   if (incomingQuoteLen > existingQuoteLen + 3 && incoming.category === existing.category) {
     return incoming;
   }
   return existing;
+}
+
+export function narrowWebsiteDeliverableQuotes(
+  sourceText: string,
+  items: Item[]
+): Item[] {
+  return items.map((item) => {
+    if (
+      item.status !== "confirmed" ||
+      item.category !== "deliverable" ||
+      isExistingContextItem(item) ||
+      !item.quote
+    ) {
+      return item;
+    }
+    const nounMatch = /\b(website|web\s+site)\b/i.exec(item.quote);
+    if (!nounMatch) {
+      return item;
+    }
+    const matchedNoun = nounMatch[1];
+    if (item.quote.trim().toLowerCase() === matchedNoun.toLowerCase()) {
+      return item;
+    }
+    const baseStart = typeof item.start === "number" ? item.start : 0;
+    const adjustedStart = baseStart + nounMatch.index;
+    const adjustedEnd = adjustedStart + matchedNoun.length;
+    const exactSlice = sourceText.slice(adjustedStart, adjustedEnd);
+    const verifiedExact =
+      exactSlice.toLowerCase() === matchedNoun.toLowerCase()
+        ? exactSlice
+        : matchedNoun;
+
+    return {
+      ...item,
+      title: `Requested deliverable: ${verifiedExact}`,
+      quote: verifiedExact,
+      start: exactSlice === verifiedExact ? adjustedStart : item.start,
+      end: exactSlice === verifiedExact ? adjustedEnd : item.end,
+    };
+  });
 }
 
 function deduplicateVerifiedItems(items: Item[]): Item[] {
@@ -332,9 +385,13 @@ export async function analyzeRequest(
   );
   const aiMissing = aiCandidates.filter((c) => c.status === "missing");
 
-  const { items: verifiedEvidenceItems, rejectedCount } = verifyAndFilterItems(
+  const { items: rawVerifiedEvidenceItems, rejectedCount } = verifyAndFilterItems(
     text,
     [...ruleConfirmed, ...ruleUnclear, ...aiConfirmedAndUnclear]
+  );
+  const verifiedEvidenceItems = narrowWebsiteDeliverableQuotes(
+    text,
+    rawVerifiedEvidenceItems
   );
 
   const verifiedConfirmed = verifiedEvidenceItems.filter(
@@ -426,12 +483,16 @@ export async function updateAnalysisWithReply(
     replyAiUsed = aiResult.aiUsed;
   }
 
-  const { items: verifiedReplyItems, rejectedCount: replyRejectedCount } =
+  const { items: rawVerifiedReplyItems, rejectedCount: replyRejectedCount } =
     verifyAndFilterItems(replyText, [
       ...ruleConfirmedReply,
       ...ruleUnclearReply,
       ...aiCandidates,
     ]);
+  const verifiedReplyItems = narrowWebsiteDeliverableQuotes(
+    replyText,
+    rawVerifiedReplyItems
+  );
 
   const replyConfirmed = verifiedReplyItems.filter(
     (i) => i.status === "confirmed"

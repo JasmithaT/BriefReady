@@ -195,6 +195,67 @@ export function buildEditableBriefFields(analysis: Analysis): EditableBriefField
   };
 }
 
+export const STANDARD_DELIVERABLES_BY_TYPE: Record<ProjectType, string[]> = {
+  website: [
+    "Sitemap & page structure",
+    "Wireframes or layout direction",
+    "Responsive UI design (desktop & mobile)",
+    "Website build & CMS/page setup",
+    "Contact forms & third-party integrations",
+    "On-page SEO basics, speed & QA testing",
+    "Domain/hosting launch & handover",
+  ],
+  app: [
+    "User flows & screen wireframes",
+    "UI design system & clickable prototype",
+    "Authentication & role-based access",
+    "Core app screens & API/data integration",
+    "Error states, empty states & QA testing",
+    "Store / production build & deployment setup",
+    "Technical documentation & handover",
+  ],
+  design: [
+    "Creative direction & moodboard",
+    "Initial design concepts",
+    "Selected concept refinement & revision rounds",
+    "Typography, color palette & style specs",
+    "Final source files (e.g. Figma / AI / EPS)",
+    "Print or web-ready export formats",
+    "Usage guidelines / brand sheet",
+  ],
+  content: [
+    "Content brief & target audience angle",
+    "Outline & headline options",
+    "First draft copy for each deliverable",
+    "SEO metadata & keyword placement",
+    "Fact-checking & internal/external links",
+    "Revision rounds & tone alignment",
+    "Final formatted delivery (Docs / Markdown / CMS)",
+  ],
+  video: [
+    "Concept outline / shot or edit plan",
+    "Rough cut assembly & pacing",
+    "Motion graphics, titles & lower thirds",
+    "Color correction & audio mixing",
+    "Subtitles / captions & music licensing",
+    "Review cuts & revision rounds",
+    "Final platform exports (aspect ratios & codecs)",
+  ],
+  other: [
+    "Discovery & scope definition document",
+    "Initial milestone plan & timeline",
+    "Core deliverable drafts / prototypes",
+    "Review checkpoints & revision rounds",
+    "Quality assurance & verification",
+    "Final deliverable package",
+    "Handoff notes & documentation",
+  ],
+};
+
+export function getStandardDeliverablesToAgree(projectType: ProjectType): string[] {
+  return STANDARD_DELIVERABLES_BY_TYPE[projectType] ?? STANDARD_DELIVERABLES_BY_TYPE.other;
+}
+
 function formatEditableSectionLines(value: string): string[] {
   const trimmed = value.trim();
   if (!trimmed) return ["- To be confirmed"];
@@ -208,7 +269,8 @@ function formatEditableSectionLines(value: string): string[] {
 export function formatEditableBriefMarkdown(
   analysis: Analysis,
   fields: EditableBriefFields,
-  customDeliverables: string[] = []
+  customDeliverables: string[] = [],
+  originalText = ""
 ): string {
   const sections = buildConfirmedBriefSections(analysis);
 
@@ -223,6 +285,10 @@ export function formatEditableBriefMarkdown(
           ...customDeliverables.map((line) => `- [ ] ${line}`),
         ]
       : ["- [ ] To be confirmed"];
+
+  const standardDeliverableLines = getStandardDeliverablesToAgree(
+    analysis.projectType
+  ).map((item) => `- ${item} — To be confirmed`);
 
   const unresolved = analysis.items.filter((i) => i.status !== "confirmed");
   const unresolvedLines =
@@ -274,8 +340,14 @@ export function formatEditableBriefMarkdown(
     "## Confirmed Deliverables Checklist",
     ...deliverableLines,
     "",
+    "## Standard deliverables to agree (To be confirmed)",
+    ...standardDeliverableLines,
+    "",
     "## Unresolved Items (To be confirmed)",
-    ...unresolvedLines
+    ...unresolvedLines,
+    "",
+    "## Original Client Request",
+    originalText.length > 0 ? originalText : "To be confirmed"
   );
 
   return lines.join("\n");
@@ -299,7 +371,8 @@ export function computeChecklistProgress(
 
 export function formatDraftBriefMarkdown(
   analysis: Analysis,
-  customDeliverables: string[] = []
+  customDeliverables: string[] = [],
+  originalText = ""
 ): string {
   const sections = buildConfirmedBriefSections(analysis);
 
@@ -314,6 +387,10 @@ export function formatDraftBriefMarkdown(
           ...customDeliverables.map((line) => `- [ ] ${line}`),
         ]
       : ["- [ ] To be confirmed"];
+
+  const standardDeliverableLines = getStandardDeliverablesToAgree(
+    analysis.projectType
+  ).map((item) => `- ${item} — To be confirmed`);
 
   const unresolved = analysis.items.filter((i) => i.status !== "confirmed");
   const unresolvedLines =
@@ -330,6 +407,9 @@ export function formatDraftBriefMarkdown(
     "",
     "## Confirmed Deliverables Checklist",
     ...deliverableLines,
+    "",
+    "## Standard deliverables to agree (To be confirmed)",
+    ...standardDeliverableLines,
     "",
     "## Scope & Features (Confirmed Only)",
     ...formatConfirmedLines(sections.scopeAndFeatures),
@@ -351,6 +431,9 @@ export function formatDraftBriefMarkdown(
     "",
     "## Unresolved Items (To be confirmed)",
     ...unresolvedLines,
+    "",
+    "## Original Client Request",
+    originalText.length > 0 ? originalText : "To be confirmed",
   ].join("\n");
 }
 

@@ -8,11 +8,16 @@ import {
   formatDeliverablesChecklistText,
   formatDraftBriefMarkdown,
   formatEditableBriefMarkdown,
+  getStandardDeliverablesToAgree,
 } from "../../client/src/utils/briefFormatter.ts";
 import { deduplicateClientQuestions } from "../../shared/questionDeduplicator.ts";
 import { createApp } from "../app.ts";
 import { resolveLlmConfig } from "../llm.ts";
-import { analyzeRequest, updateAnalysisWithReply } from "../pipeline.ts";
+import {
+  analyzeRequest,
+  narrowWebsiteDeliverableQuotes,
+  updateAnalysisWithReply,
+} from "../pipeline.ts";
 import { crossCheckAndFilterQuestions } from "../questionCrossChecker.ts";
 import { detectProjectType } from "../rulesEngine.ts";
 import { verifyAndFilterItems, verifyQuoteAgainstText } from "../verifier.ts";
@@ -798,3 +803,104 @@ describe("Editable Brief Sections, Checklist Progress & Client Reply Verificatio
   });
 });
 
+describe("Website Noun-Only Quote, Standard Deliverables & Original Client Request", () => {
+  it("quotes only 'website' instead of 'Build a modern website' so it does not overlap 'modern'", async () => {
+    const text = "Build a modern website quickly";
+    const analysis = await analyzeRequest({ text, disableAi: true });
+
+    const deliverables = analysis.items.filter(
+      (i) => i.status === "confirmed" && i.category === "deliverable"
+    );
+    expect(deliverables).toHaveLength(1);
+    expect(deliverables[0].quote).toBe("website");
+    expect(deliverables[0].start).toBe(text.indexOf("website"));
+    expect(deliverables[0].end).toBe(
+      text.indexOf("website") + "website".length
+    );
+
+    const modernUnclear = analysis.items.find(
+      (i) => i.status === "unclear" && i.quote?.toLowerCase() === "modern"
+    );
+    expect(modernUnclear).toBeDefined();
+    expect((deliverables[0].start ?? 0) >= (modernUnclear?.end ?? 0)).toBe(true);
+
+    // Also verifies narrowWebsiteDeliverableQuotes strips broader AI quotes like "Build a modern website"
+    const [narrowed] = narrowWebsiteDeliverableQuotes(text, [
+      {
+        id: "ai-web",
+        status: "confirmed",
+        category: "deliverable",
+        title: "Build a modern website",
+        quote: "Build a modern website",
+        start: 0,
+        end: "Build a modern website".length,
+        source: "ai",
+      },
+    ]);
+    expect(narrowed.quote).toBe("website");
+    expect(narrowed.start).toBe(text.indexOf("website"));
+    expect(narrowed.end).toBe(text.indexOf("website") + "website".length);
+  });
+
+  it("includes 6-8 Standard deliverables to agree (To be confirmed) below confirmed checklist and keeps confirmed checklist intact", async () => {
+    const types = ["website", "app", "design", "content", "video", "other"] as const;
+    for (const type of types) {
+      const list = getStandardDeliverablesToAgree(type);
+      expect(list.length).toBeGreaterThanOrEqual(6);
+      expect(list.length).toBeLessThanOrEqual(8);
+    }
+
+    const originalText = "Build a modern website quickly";
+    const analysis = await analyzeRequest({ text: originalText, disableAi: true });
+    const fields = buildEditableBriefFields(analysis);
+    const md = formatEditableBriefMarkdown(analysis, fields, [], originalText);
+
+    const confirmedHeadingIdx = md.indexOf("## Confirmed Deliverables Checklist");
+    const standardHeadingIdx = md.indexOf(
+      "## Standard deliverables to agree (To be confirmed)"
+    );
+    const unresolvedHeadingIdx = md.indexOf("## Unresolved Items (To be confirmed)");
+    expect(confirmedHeadingIdx).toBeGreaterThan(-1);
+    expect(standardHeadingIdx).toBeGreaterThan(confirmedHeadingIdx);
+    expect(unresolvedHeadingIdx).toBeGreaterThan(standardHeadingIdx);
+
+    const standardSection = md.slice(standardHeadingIdx, unresolvedHeadingIdx);
+    for (const item of getStandardDeliverablesToAgree("website")) {
+      expect(standardSection).toContain(`- ${item} — To be confirmed`);
+    }
+
+    // Confirmed checklist export remains strictly confirmed-only
+    const checklistText = formatDeliverablesChecklistText(analysis);
+    expect(checklistText).not.toContain("Sitemap & page structure");
+  });
+
+  it("adds Original Client Request as the final section with the exact pasted text", async () => {
+    const exactPasted =
+      "  Build a modern website quickly\n\nNeeds 5 pages and a contact form.  ";
+    const analysis = await analyzeRequest({
+      text: exactPasted.trim(),
+      disableAi: true,
+    });
+    const fields = buildEditableBriefFields(analysis);
+    const editedFields = {
+      ...fields,
+      notes: "Unsaved note edit check",
+    };
+
+    const editableMd = formatEditableBriefMarkdown(
+      analysis,
+      editedFields,
+      [],
+      exactPasted
+    );
+    const draftMd = formatDraftBriefMarkdown(analysis, [], exactPasted);
+
+    for (const md of [editableMd, draftMd]) {
+      const marker = "## Original Client Request\n";
+      const idx = md.indexOf(marker);
+      expect(idx).toBeGreaterThan(-1);
+      expect(md.slice(idx + marker.length)).toBe(exactPasted);
+    }
+    expect(editableMd).toContain("Unsaved note edit check");
+  });
+});

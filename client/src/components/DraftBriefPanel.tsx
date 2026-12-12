@@ -8,10 +8,13 @@ import {
   type EditableBriefFields,
   formatDeliverablesChecklistText,
   formatEditableBriefMarkdown,
+  getStandardDeliverablesToAgree,
 } from "../utils/briefFormatter.ts";
 
 interface DraftBriefPanelProps {
   analysis: Analysis;
+  originalText: string;
+  onBriefTextChange?: (markdown: string) => void;
 }
 
 const SECTION_CONFIG: Array<{
@@ -84,6 +87,8 @@ const SECTION_CONFIG: Array<{
 
 export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   analysis,
+  originalText,
+  onBriefTextChange,
 }) => {
   const sections = buildConfirmedBriefSections(analysis);
   const defaultFields = useMemo(
@@ -94,6 +99,11 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   const checklistBase = useMemo(
     () => [...sections.deliverables, ...sections.scopeAndFeatures],
     [sections.deliverables, sections.scopeAndFeatures]
+  );
+
+  const standardDeliverables = useMemo(
+    () => getStandardDeliverablesToAgree(analysis.projectType),
+    [analysis.projectType]
   );
 
   const [savedFields, setSavedFields] =
@@ -115,28 +125,57 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   const [copiedChecklist, setCopiedChecklist] = useState(false);
   const [justSavedBrief, setJustSavedBrief] = useState(false);
 
-  // When underlying verified analysis updates (e.g. after client reply or new request),
-  // refresh default sections if user hasn't made custom brief edits, or preserve custom notes.
+  // Sync only when underlying verified analysis changes (new request or client reply),
+  // never overwriting saved section edits during editing/saving.
   useEffect(() => {
-    setSavedFields((prev) =>
-      hasCustomSectionEdits
-        ? { ...defaultFields, notes: prev.notes }
-        : defaultFields
+    setSavedFields(defaultFields);
+    setDraftFields(defaultFields);
+    setHasCustomSectionEdits(false);
+    setIsEditingAll(false);
+    setEditingSection(null);
+    setIsMarkdownDirty(false);
+  }, [defaultFields]);
+
+  const activeFields = useMemo(
+    () => (isEditingAll || editingSection !== null ? draftFields : savedFields),
+    [isEditingAll, editingSection, draftFields, savedFields]
+  );
+
+  const activeMarkdown = useMemo(() => {
+    if (isMarkdownDirty) {
+      return editableMarkdown;
+    }
+    return formatEditableBriefMarkdown(
+      analysis,
+      activeFields,
+      customDeliverables,
+      originalText
     );
-    setDraftFields((prev) =>
-      hasCustomSectionEdits
-        ? { ...defaultFields, notes: prev.notes }
-        : defaultFields
-    );
-  }, [defaultFields, hasCustomSectionEdits]);
+  }, [
+    isMarkdownDirty,
+    editableMarkdown,
+    analysis,
+    activeFields,
+    customDeliverables,
+    originalText,
+  ]);
 
   useEffect(() => {
     if (!isMarkdownDirty) {
       setEditableMarkdown(
-        formatEditableBriefMarkdown(analysis, savedFields, customDeliverables)
+        formatEditableBriefMarkdown(
+          analysis,
+          activeFields,
+          customDeliverables,
+          originalText
+        )
       );
     }
-  }, [analysis, savedFields, customDeliverables, isMarkdownDirty]);
+  }, [analysis, activeFields, customDeliverables, originalText, isMarkdownDirty]);
+
+  useEffect(() => {
+    onBriefTextChange?.(activeMarkdown);
+  }, [activeMarkdown, onBriefTextChange]);
 
   const allChecklistIds = useMemo(
     () => [
@@ -178,19 +217,29 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
     setEditingSection(null);
     setIsMarkdownDirty(false);
     setEditableMarkdown(
-      formatEditableBriefMarkdown(analysis, defaultFields, customDeliverables)
+      formatEditableBriefMarkdown(
+        analysis,
+        defaultFields,
+        customDeliverables,
+        originalText
+      )
     );
   };
 
   const handleResetMarkdown = () => {
     setEditableMarkdown(
-      formatEditableBriefMarkdown(analysis, savedFields, customDeliverables)
+      formatEditableBriefMarkdown(
+        analysis,
+        activeFields,
+        customDeliverables,
+        originalText
+      )
     );
     setIsMarkdownDirty(false);
   };
 
   const handleCopyBrief = async () => {
-    await navigator.clipboard.writeText(editableMarkdown);
+    await navigator.clipboard.writeText(activeMarkdown);
     setCopiedBrief(true);
     setTimeout(() => setCopiedBrief(false), 1800);
   };
@@ -400,6 +449,18 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
               </div>
             );
           })}
+
+          {/* Final Section: Original Client Request (verbatim as pasted) */}
+          <div className="py-3.5 last:pb-0">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <h4 className="text-xs font-semibold text-slate-600">
+                Original Client Request
+              </h4>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+              {originalText.length > 0 ? originalText : "To be confirmed"}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -558,6 +619,32 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
             <span>Add Task</span>
           </button>
         </form>
+
+        {/* Standard Deliverables to Agree (To be confirmed) — separate from confirmed-only checklist */}
+        <div className="pt-4 border-t border-slate-200 space-y-2.5">
+          <div>
+            <h4 className="text-sm font-semibold text-slate-900">
+              Standard deliverables to agree (To be confirmed)
+            </h4>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Typical {sections.projectTypeLabel.toLowerCase()} deliverables to
+              confirm with the client before finalizing scope.
+            </p>
+          </div>
+          <ul className="divide-y divide-slate-200 border border-slate-200 rounded-lg bg-slate-50/50">
+            {standardDeliverables.map((label) => (
+              <li
+                key={label}
+                className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm"
+              >
+                <span className="text-slate-800">{label}</span>
+                <span className="text-xs font-medium text-amber-800 shrink-0">
+                  To be confirmed
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       {/* Direct Markdown Export & Manual Override */}

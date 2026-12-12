@@ -511,13 +511,13 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
   // Explicit Deliverables & Quantities
   {
     regex:
-      /\b(?:\d+\s+(?:pages?|screens?|blog\s+posts?|posts?|articles?|emails?|videos?|reels?|concepts?|design\s+concepts?|revisions?|rounds?\s+of\s+(?:edits|revisions)))\b/gi,
+      /\b(?:\d+-page|\d+\s+(?:pages?|screens?|blog\s+posts?|posts?|articles?|emails?|videos?|reels?|concepts?|design\s+concepts?|revisions?|rounds?\s+of\s+(?:edits|revisions)))\b/gi,
     category: "scope",
     buildTitle: (m) => `Explicit quantity: ${m.trim()}`,
   },
   {
     regex:
-      /\b(?:(?:a|an|the|new)\s+)?(?:\d+-page\s+)?(?:website|web\s+site|landing\s+page|homepage|mobile\s+app|iOS\s+app|Android\s+app|web\s+app|e-?commerce\s+store|Shopify\s+store|WordPress\s+site|Webflow\s+site|logo|brand\s+guidelines|brand\s+identity|pitch\s+deck|promo\s+video|explainer\s+video|YouTube\s+video|flyer|brochure)\b/gi,
+      /\b(?:website|web\s+site)\b|\b(?:(?:a|an|the|new)\s+)?(?:\d+-page\s+)?(?:landing\s+page|homepage|mobile\s+app|iOS\s+app|Android\s+app|web\s+app|e-?commerce\s+store|Shopify\s+store|WordPress\s+site|Webflow\s+site|logo|brand\s+guidelines|brand\s+identity|pitch\s+deck|promo\s+video|explainer\s+video|YouTube\s+video|flyer|brochure)\b/gi,
     category: "deliverable",
     useContextClassifier: true,
     buildTitle: (m, role) =>
