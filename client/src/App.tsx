@@ -206,6 +206,21 @@ export default function App() {
     setUpdateError(null);
   };
 
+  const handleGoToRequest = () => {
+    const intakeEl = document.getElementById("intake");
+    intakeEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const textarea = document.getElementById(
+      "client-request-input"
+    ) as HTMLTextAreaElement | null;
+    textarea?.focus();
+  };
+
+  const handleNavTab = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    const workspaceEl = document.getElementById("workspace-output");
+    workspaceEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const handleCopyFullBriefTop = async () => {
     if (!analysis) {
       const firstSample = SAMPLE_REQUESTS[0];
@@ -243,37 +258,44 @@ export default function App() {
 
           <nav
             aria-label="Workspace sections"
-            className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
           >
-            <a
-              href="#intake"
+            <button
+              type="button"
+              onClick={handleGoToRequest}
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
               Request
-            </a>
+            </button>
             <button
               type="button"
-              onClick={() => setActiveTab("evidence")}
+              onClick={() => handleNavTab("evidence")}
               className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                analysis && activeTab === "evidence" ? "text-slate-900 underline underline-offset-4" : ""
+                activeTab === "evidence"
+                  ? "text-slate-900 underline underline-offset-4"
+                  : ""
               }`}
             >
               Evidence
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("brief")}
+              onClick={() => handleNavTab("brief")}
               className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                analysis && activeTab === "brief" ? "text-slate-900 underline underline-offset-4" : ""
+                activeTab === "brief"
+                  ? "text-slate-900 underline underline-offset-4"
+                  : ""
               }`}
             >
               Draft Brief
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("questions")}
+              onClick={() => handleNavTab("questions")}
               className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
-                analysis && activeTab === "questions" ? "text-slate-900 underline underline-offset-4" : ""
+                activeTab === "questions"
+                  ? "text-slate-900 underline underline-offset-4"
+                  : ""
               }`}
             >
               Questions
@@ -283,8 +305,9 @@ export default function App() {
           <div className="shrink-0">
             <button
               type="button"
+              disabled={isAnalyzing}
               onClick={handleCopyFullBriefTop}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
             >
               {analysis ? (
                 copiedTopBrief ? (
@@ -298,6 +321,11 @@ export default function App() {
                     <span>Copy Brief</span>
                   </>
                 )
+              ) : isAnalyzing ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Analyzing...</span>
+                </>
               ) : (
                 <span>Try Sample Request</span>
               )}
@@ -475,7 +503,7 @@ export default function App() {
           </div>
 
           {/* Right Column: Structured Brief, Evidence & Questions */}
-          <div className="lg:col-span-7 space-y-5">
+          <div id="workspace-output" className="lg:col-span-7 min-w-0 space-y-5">
             {isAnalyzing && !analysis ? (
               <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4 animate-pulse">
                 <div className="h-5 w-48 rounded bg-slate-200" />
@@ -489,11 +517,37 @@ export default function App() {
                   <FileText className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h2 className="font-display text-lg font-semibold text-slate-900">
-                  Ready for your first client message
+                  {activeTab === "evidence"
+                    ? "Evidence & Gaps — ready to verify"
+                    : activeTab === "brief"
+                      ? "Draft Brief & Checklist — confirmed facts only"
+                      : "Client Questions — prioritised follow-ups"}
                 </h2>
                 <p className="mx-auto max-w-md text-sm text-slate-600 leading-relaxed">
-                  Paste a client request on the left or choose one of the samples to see verified quotes, flagged ambiguities, a confirmed-only draft brief, and prioritised questions.
+                  {activeTab === "evidence"
+                    ? "Analyze a client message on the left to inspect confirmed quotes, flagged ambiguities, and missing scoping items with exact text offsets."
+                    : activeTab === "brief"
+                      ? "Analyze a client message to generate a confirmed-only project brief, Existing Project Context, deliverables checklist, and Markdown export."
+                      : "Analyze a client message to generate deduplicated clarification questions grouped by Must clarify first, Needed before quoting, and Helpful follow-up details."}
                 </p>
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  {requestText.trim().length >= 5 && (
+                    <button
+                      type="button"
+                      onClick={() => runAnalyze(requestText, projectTypeOverride)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 transition-colors"
+                    >
+                      <span>Analyze Current Request</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopyFullBriefTop}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 transition-colors"
+                  >
+                    <span>Try Sample Request</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <>

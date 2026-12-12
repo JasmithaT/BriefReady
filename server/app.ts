@@ -43,7 +43,15 @@ export function createRateLimiter(maxRequests = 20, windowMs = 60_000) {
 export function createApp(options?: { disableRateLimit?: boolean; disableAi?: boolean }) {
   const app = express();
   app.set("trust proxy", 1);
-  app.use(express.json({ limit: "32kb" }));
+
+  const jsonParser = express.json({ limit: "32kb" });
+  app.use((req, res, next) => {
+    if (req.body !== undefined && req.body !== null && typeof req.body === "object") {
+      next();
+      return;
+    }
+    jsonParser(req, res, next);
+  });
 
   if (!options?.disableRateLimit) {
     app.use("/api", createRateLimiter(20, 60_000));

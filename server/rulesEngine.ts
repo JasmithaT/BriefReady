@@ -31,7 +31,13 @@ interface ChecklistRule {
 }
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const rulesDir = path.join(currentDir, "rules");
+const rulesDir =
+  [
+    path.join(currentDir, "rules"),
+    path.resolve(process.cwd(), "server", "rules"),
+    path.resolve(currentDir, "..", "server", "rules"),
+  ].find((dir) => fs.existsSync(path.join(dir, "vague-terms.json"))) ??
+  path.join(currentDir, "rules");
 
 const vagueTerms: VagueTermRule[] = JSON.parse(
   fs.readFileSync(path.join(rulesDir, "vague-terms.json"), "utf8")

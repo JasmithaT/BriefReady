@@ -97,6 +97,5 @@ All `/api/*` routes are rate-limited to 20 requests/minute per IP and never log 
 ### Option B: Vercel
 
 1. Push this repository to GitHub and import the project in Vercel.
-2. Set **Build Command** to `npm run build` and **Output Directory** to `dist`.
-3. Add a lightweight `api/[...route].ts` adapter importing `createApp()` from `../server/app.ts` if deploying as Vercel Serverless Functions, or deploy the Express app directly on Render/Railway/Fly.io alongside `dist/`.
-4. Set `LLM_PROVIDER`, `LLM_API_KEY`, and `LLM_MODEL` in Vercel Project Settings -> Environment Variables.
+2. Vercel automatically detects `vercel.json`, builds the client with `npm run build` (`dist/`), and deploys the serverless Express handlers under `/api/*` (`/api/analyze`, `/api/update`, `/api/health`).
+3. Set `LLM_PROVIDER`, `LLM_API_KEY`, and `LLM_MODEL` in Vercel Project Settings -> Environment Variables and deploy.
