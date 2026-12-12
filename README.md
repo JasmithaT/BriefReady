@@ -10,6 +10,18 @@
 
 ---
 
+## AI assistance and templates
+
+BriefReady was built with significant help from Google AI Studio (Gemini) and its repository template (google-gemini/aistudio-repository-template). We designed the product concept, requirements and rules, wrote the prompts, tested the app, and refined it over several iterations. Much of the code was AI-generated.
+
+**Disclosure summary**
+- **Template used:** Google AI Studio repository template
+- **AI tools used:** Google AI Studio (Gemini) for code generation
+- **Our contribution:** product idea and plan, requirements, rules and checklists, prompts, testing, and iteration
+- **Deployment:** Vercel
+
+---
+
 ## Folder Structure
 
 ```text
