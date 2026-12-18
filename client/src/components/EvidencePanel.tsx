@@ -8,15 +8,21 @@ import {
   Check,
   X,
 } from "lucide-react";
-import type { Item, ItemStatus, Priority } from "../../../shared/schema.ts";
-import { CATEGORY_LABELS, PRIORITY_LABELS } from "../utils/briefFormatter.ts";
+import type { Conflict, Item, ItemStatus, Priority } from "../../../shared/schema.ts";
+import {
+  CATEGORY_LABELS,
+  isItemInConflict,
+  PRIORITY_LABELS,
+} from "../utils/briefFormatter.ts";
 
 interface EvidencePanelProps {
   items: Item[];
+  conflicts?: Conflict[];
   selectedItemId: string | null;
   onSelectItem: (id: string | null) => void;
   onUpdateItem: (id: string, patch: Partial<Item>) => void;
   onDeleteItem: (id: string) => void;
+  lang?: string;
 }
 
 type FilterMode = "all" | ItemStatus;
@@ -44,10 +50,12 @@ const STATUS_META: Record<
 
 export const EvidencePanel: React.FC<EvidencePanelProps> = ({
   items,
+  conflicts,
   selectedItemId,
   onSelectItem,
   onUpdateItem,
   onDeleteItem,
+  lang,
 }) => {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -132,6 +140,8 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
         <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {visibleItems.map((item) => {
             const meta = STATUS_META[item.status];
+            const inConflict =
+              item.status === "confirmed" && isItemInConflict(item, conflicts);
             const isSelected = selectedItemId === item.id;
             const isEditing = editingId === item.id;
 
@@ -154,6 +164,11 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
                         {meta.icon}
                         <span>{meta.label}</span>
                       </span>
+                      {inConflict && (
+                        <span className="inline-flex items-center rounded border border-orange-300 bg-orange-50 px-1.5 py-0.5 text-[11px] font-semibold text-orange-800">
+                          In conflict
+                        </span>
+                      )}
                       <span className="text-slate-300" aria-hidden="true">
                         ·
                       </span>
@@ -270,7 +285,10 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
                         </h3>
 
                         {item.quote ? (
-                          <blockquote className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700 border border-slate-200/80">
+                          <blockquote
+                            lang={lang}
+                            className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700 border border-slate-200/80"
+                          >
                             <span className="font-mono text-[11px] text-slate-400 mr-2 tabular-nums">
                               [{item.start ?? 0}..{item.end ?? item.quote.length}]
                             </span>

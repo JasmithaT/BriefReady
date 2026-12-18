@@ -1,8 +1,16 @@
+import {
+  normalizeIndicDigits,
+  WB_END,
+  WB_START,
+} from "../shared/language.ts";
 import { detectQuestionIntent } from "../shared/questionDeduplicator.ts";
 import type { Item } from "../shared/schema.ts";
+import { findQuantityRangeOrBoundMatches } from "./rulesEngine.ts";
 
-const EXPLICIT_MONEY_RE =
-  /(?:[$£€]\s?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?(?:\s?[kK])?|\b\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?(?:\s?[kK])?\s?(?:USD|EUR|GBP|CAD|AUD)\b)/i;
+const EXPLICIT_MONEY_RE = new RegExp(
+  `(?:[$£€₹]\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?|${WB_START}(?:Rs\\.?|INR)\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?|${WB_START}\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?\\s?(?:USD|EUR|GBP|CAD|AUD|INR|Rs\\.?|rupees?)${WB_END})`,
+  "iu"
+);
 
 const TENTATIVE_HEDGE_RE =
   /\b(?:tentative(?:ly)?|aiming(?:\s+for)?|hoping(?:\s+to|\s+for)?|ideally|target(?:ing)?|roughly|approx(?:imately)?|around|maybe|possibly|probably|likely|sometime|est(?:imate|imated)?|if\s+possible)\b/i;
@@ -33,7 +41,7 @@ function escapeRegex(value: string): string {
 }
 
 function hasTextKeyword(text: string, kw: string): boolean {
-  return new RegExp(`\\b${escapeRegex(kw)}\\b`, "i").test(text);
+  return new RegExp(`${WB_START}${escapeRegex(kw)}${WB_END}`, "iu").test(text);
 }
 
 function isResponsibilityFollowUpItem(item: Pick<Item, "id" | "title">): boolean {
@@ -71,9 +79,41 @@ function hasConfirmedFirmDate(originalText: string, confirmedItems: Item[]): boo
   return !TENTATIVE_HEDGE_RE.test(before);
 }
 
-function hasConfirmedPages(originalText: string, confirmedItems: Item[]): boolean {
-  const lower = originalText.toLowerCase();
-  if (/\b\d+[-\s]?pages?\b/i.test(lower)) return true;
+function hasMatchOutsideRangeSpans(
+  text: string,
+  pattern: RegExp,
+  rangeSpans: Array<{ start: number; end: number }>
+): boolean {
+  const regex = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (!rangeSpans.some((r) => start < r.end && end > r.start)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasConfirmedPages(
+  originalText: string,
+  confirmedItems: Item[],
+  rangeSpans: Array<{ start: number; end: number }>
+): boolean {
+  const lower = normalizeIndicDigits(originalText).toLowerCase();
+  if (
+    hasMatchOutsideRangeSpans(
+      lower,
+      new RegExp(
+        `${WB_START}\\d+[-\\s]?(?:pages?|பக்கங்கள்|பக்கம்|पेज|पन्ने)${WB_END}`,
+        "iu"
+      ),
+      rangeSpans
+    )
+  ) {
+    return true;
+  }
   if (/\b(?:landing\s+page|one-?pager|single\s+page)\b/i.test(lower)) return true;
   const pageNamesMatched = [
     "home",
@@ -91,21 +131,33 @@ function hasConfirmedPages(originalText: string, confirmedItems: Item[]): boolea
     (i) =>
       i.status === "confirmed" &&
       (i.category === "scope" || i.category === "deliverable") &&
-      /\b(?:\d+[-\s]?pages?|landing\s+page|one-?pager)\b/i.test(
-        `${i.title} ${i.quote ?? ""}`
-      )
+      new RegExp(
+        `${WB_START}(?:\\d+[-\\s]?(?:pages?|பக்கங்கள்|பக்கம்|पेज|पन्ने)|landing\\s+page|one-?pager)${WB_END}`,
+        "iu"
+      ).test(normalizeIndicDigits(`${i.title} ${i.quote ?? ""}`))
   );
 }
 
-function hasConfirmedRevisions(originalText: string, confirmedItems: Item[]): boolean {
-  if (/\b\d+\s+(?:rounds?\s+of\s+(?:edits?|revisions?)|revisions?)\b/i.test(originalText)) {
+function hasConfirmedRevisions(
+  originalText: string,
+  confirmedItems: Item[],
+  rangeSpans: Array<{ start: number; end: number }>
+): boolean {
+  const normalized = normalizeIndicDigits(originalText);
+  if (
+    hasMatchOutsideRangeSpans(
+      normalized,
+      /\b\d+\s+(?:rounds?\s+of\s+(?:edits?|revisions?)|revisions?)\b/i,
+      rangeSpans
+    )
+  ) {
     return true;
   }
   return confirmedItems.some(
     (i) =>
       i.status === "confirmed" &&
       /\b\d+\s+(?:rounds?\s+of\s+(?:edits?|revisions?)|revisions?)\b/i.test(
-        `${i.title} ${i.quote ?? ""}`
+        normalizeIndicDigits(`${i.title} ${i.quote ?? ""}`)
       )
   );
 }
@@ -128,7 +180,7 @@ function hasConfirmedOwnershipForAsset(
     return true;
   }
   // Check sentences with explicit client/freelancer ownership verbs
-  const sentences = originalText.split(/[.!?\n;]+/);
+  const sentences = originalText.split(/[.!?\n;\u0964\u0965]+/);
   const ownershipVerb =
     /\b(?:i|we|our\s+team|client|you|freelancer|designer|developer)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|write|create|shoot|own|manage|handle)\b/i;
   return sentences.some((s) => ownershipVerb.test(s) && assetRegex.test(s));
@@ -146,14 +198,16 @@ export function crossCheckAndFilterQuestions(
   originalText: string,
   items: Item[]
 ): Item[] {
+  const normalizedText = normalizeIndicDigits(originalText);
   const confirmedItems = items.filter((i) => i.status === "confirmed");
-  const budgetConfirmed = hasConfirmedBudget(originalText, confirmedItems);
-  const firmDateConfirmed = hasConfirmedFirmDate(originalText, confirmedItems);
+  const budgetConfirmed = hasConfirmedBudget(normalizedText, confirmedItems);
+  const firmDateConfirmed = hasConfirmedFirmDate(normalizedText, confirmedItems);
   const tentativeTimelinePresent = items.some((i) =>
     isTentativeTimelineItem(i)
   );
-  const pagesConfirmed = hasConfirmedPages(originalText, confirmedItems);
-  const revisionsConfirmed = hasConfirmedRevisions(originalText, confirmedItems);
+  const rangeQuantitySpans = findQuantityRangeOrBoundMatches(originalText);
+  const pagesConfirmed = hasConfirmedPages(originalText, confirmedItems, rangeQuantitySpans);
+  const revisionsConfirmed = hasConfirmedRevisions(originalText, confirmedItems, rangeQuantitySpans);
   const confirmedPlatforms = detectConfirmedPlatforms(originalText);
 
   const photosOwned = hasConfirmedOwnershipForAsset(
@@ -193,20 +247,21 @@ export function crossCheckAndFilterQuestions(
   );
 
   const wordCountConfirmed =
-    /\b\d[\d,]*\s*(?:-|\s)?words?\b/i.test(originalText);
-  const contentQtyConfirmed =
-    /\b\d+\s+(?:articles?|blog\s+posts?|posts?|emails?|pieces?|descriptions?)\b/i.test(
-      originalText
-    );
+    /\b\d[\d,]*\s*(?:-|\s)?words?\b/i.test(normalizedText);
+  const contentQtyConfirmed = hasMatchOutsideRangeSpans(
+    normalizedText,
+    /\b\d+\s+(?:articles?|blog\s+posts?|posts?|emails?|pieces?|descriptions?)\b/i,
+    rangeQuantitySpans
+  );
   const videoLengthConfirmed =
-    /\b\d+\s*(?:s|sec|seconds?|m|min|minutes?)\b/i.test(originalText);
+    /\b\d+\s*(?:s|sec|seconds?|m|min|minutes?)\b/i.test(normalizedText);
   const aspectRatioConfirmed =
-    /\b(?:16:9|9:16|1:1|4:5|1080p|4k)\b/i.test(originalText);
+    /\b(?:16:9|9:16|1:1|4:5|1080p|4k)\b/i.test(normalizedText);
 
-  const hasOpenEndedScopeTerm =
-    /\b(?:etc|and\s+so\s+on|a\s+few|several|some|many|simple|basic|standard)\b/i.test(
-      originalText
-    );
+  const hasOpenEndedScopeTerm = new RegExp(
+    `${WB_START}(?:etc|and\\s+so\\s+on|a\\s+few|several|some|many|simple|basic|standard|சிம்பிள்|सिंपल|कुछ|कई)${WB_END}`,
+    "iu"
+  ).test(originalText);
   const confirmedFeatures = confirmedItems.filter(
     (i) => i.category === "feature"
   );

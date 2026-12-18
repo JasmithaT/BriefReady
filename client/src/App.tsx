@@ -10,9 +10,11 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { detectLanguage, LANGUAGE_LABELS } from "../../shared/language.ts";
 import { deduplicateClientQuestions } from "../../shared/questionDeduplicator.ts";
 import type { Analysis, Item, ProjectType } from "../../shared/schema.ts";
 import { ClientReplyPanel } from "./components/ClientReplyPanel.tsx";
+import { ConflictPanel } from "./components/ConflictPanel.tsx";
 import { DraftBriefPanel } from "./components/DraftBriefPanel.tsx";
 import { EvidencePanel } from "./components/EvidencePanel.tsx";
 import { HighlightedEvidenceText } from "./components/HighlightedEvidenceText.tsx";
@@ -20,10 +22,16 @@ import { LandingPage } from "./components/LandingPage.tsx";
 import { QuestionsPanel } from "./components/QuestionsPanel.tsx";
 import {
   buildEditableBriefFields,
+  COPY_FAILED_MESSAGE,
+  copyTextToClipboard,
   formatEditableBriefMarkdown,
   PROJECT_TYPE_LABELS,
   SAMPLE_REQUESTS,
 } from "./utils/briefFormatter.ts";
+
+const REQUEST_TIMEOUT_MS = 30_000;
+const TIMEOUT_ERROR_MESSAGE =
+  "This is taking longer than expected. Please try again.";
 
 type ActiveTab = "evidence" | "brief" | "questions";
 type AppView = "landing" | "workspace";
@@ -57,7 +65,15 @@ export default function App() {
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [lastReplyText, setLastReplyText] = useState<string | null>(null);
   const [copiedTopBrief, setCopiedTopBrief] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const [dismissedConflictIds, setDismissedConflictIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const latestBriefMarkdownRef = useRef<string | null>(null);
+  const analyzeAbortRef = useRef<AbortController | null>(null);
+  const updateAbortRef = useRef<AbortController | null>(null);
+  const analyzeRequestIdRef = useRef(0);
+  const updateRequestIdRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -73,15 +89,24 @@ export default function App() {
       });
     return () => {
       active = false;
+      analyzeAbortRef.current?.abort();
+      updateAbortRef.current?.abort();
     };
   }, []);
 
   const parseApiJson = async <T,>(res: Response, fallbackMsg: string): Promise<T> => {
-    const rawText = await res.text();
+    let rawText = "";
+    try {
+      rawText = await res.text();
+    } catch {
+      throw new Error(fallbackMsg);
+    }
     const contentType = res.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
       throw new Error(
-        "BriefReady API is starting up or unreachable (received HTML instead of JSON). Please refresh or retry in a moment."
+        res.ok
+          ? "BriefReady API is starting up or unreachable (received HTML instead of JSON). Please refresh or retry in a moment."
+          : `${fallbackMsg} (Server returned HTTP ${res.status}).`
       );
     }
     let parsed: unknown;
@@ -103,17 +128,33 @@ export default function App() {
   ) => {
     const trimmed = textToAnalyze.trim();
     if (trimmed.length < 5) {
-      setAnalyzeError("Please paste at least 5 characters from the client request.");
+      setAnalyzeError(
+        textToAnalyze.length > 0 && trimmed.length === 0
+          ? "Request cannot be empty or spaces only. Please enter at least 5 characters."
+          : "Please paste at least 5 characters from the client request."
+      );
       return;
     }
-    if (trimmed.length > 4000) {
+    if (textToAnalyze.length > 4000 || trimmed.length > 4000) {
       setAnalyzeError("Client request must not exceed 4,000 characters.");
       return;
     }
 
+    const requestId = ++analyzeRequestIdRef.current;
+    analyzeAbortRef.current?.abort();
+    const controller = new AbortController();
+    analyzeAbortRef.current = controller;
+
+    let didTimeout = false;
+    const timeoutId = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+
     setIsAnalyzing(true);
     setAnalyzeError(null);
     setUpdateError(null);
+    setCopyError(null);
 
     try {
       const payload: { text: string; projectType?: ProjectType } = {
@@ -127,6 +168,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
 
       const data = await parseApiJson<Analysis>(
@@ -134,36 +176,71 @@ export default function App() {
         "Unable to analyze the request."
       );
 
+      if (requestId !== analyzeRequestIdRef.current) return;
+
       setAnalysis(data);
       setPastedRequestText(textToAnalyze);
       setAnalyzedText(trimmed);
+      setDismissedConflictIds(new Set());
       latestBriefMarkdownRef.current = null;
       setLastReplyText(null);
       setSelectedItemId(null);
       setShowHighlightView(true);
     } catch (err) {
-      setAnalyzeError(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
+      if (requestId !== analyzeRequestIdRef.current) return;
+      if (didTimeout) {
+        setAnalyzeError(TIMEOUT_ERROR_MESSAGE);
+      } else if (err instanceof Error && err.name === "AbortError") {
+        return;
+      } else if (err instanceof TypeError) {
+        setAnalyzeError(
+          "Unable to reach the server. Please check your connection and try again."
+        );
+      } else {
+        setAnalyzeError(
+          err instanceof Error ? err.message : "Something went wrong."
+        );
+      }
     } finally {
-      setIsAnalyzing(false);
+      window.clearTimeout(timeoutId);
+      if (analyzeAbortRef.current === controller) {
+        analyzeAbortRef.current = null;
+      }
+      if (requestId === analyzeRequestIdRef.current) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
   const handleAnalyzeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAnalyzing) return;
     await runAnalyze(requestText, projectTypeOverride);
   };
 
   const handleProjectTypeChange = async (nextType: "" | ProjectType) => {
+    if (isAnalyzing) return;
     setProjectTypeOverride(nextType);
     if (analysis && analyzedText) {
       await runAnalyze(analyzedText, nextType);
     }
   };
 
-  const handleUpdateWithReply = async (replyText: string) => {
-    if (!analysis || !analyzedText) return;
+  const handleUpdateWithReply = async (replyText: string): Promise<boolean> => {
+    const trimmedReply = replyText.trim();
+    if (!analysis || !analyzedText || trimmedReply.length < 2) return false;
+
+    const requestId = ++updateRequestIdRef.current;
+    updateAbortRef.current?.abort();
+    const controller = new AbortController();
+    updateAbortRef.current = controller;
+
+    let didTimeout = false;
+    const timeoutId = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+
     setIsUpdating(true);
     setUpdateError(null);
 
@@ -173,9 +250,10 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           originalText: analyzedText,
-          replyText,
+          replyText: trimmedReply,
           existingAnalysis: analysis,
         }),
+        signal: controller.signal,
       });
 
       const data = await parseApiJson<Analysis>(
@@ -183,16 +261,37 @@ export default function App() {
         "Unable to incorporate client reply."
       );
 
+      if (requestId !== updateRequestIdRef.current) return false;
+
       setAnalysis(data);
       latestBriefMarkdownRef.current = null;
-      setLastReplyText(replyText);
+      setLastReplyText(trimmedReply);
       setSelectedItemId(null);
+      return true;
     } catch (err) {
-      setUpdateError(
-        err instanceof Error ? err.message : "Failed to update brief."
-      );
+      if (requestId !== updateRequestIdRef.current) return false;
+      if (didTimeout) {
+        setUpdateError(TIMEOUT_ERROR_MESSAGE);
+      } else if (err instanceof Error && err.name === "AbortError") {
+        return false;
+      } else if (err instanceof TypeError) {
+        setUpdateError(
+          "Unable to reach the server. Please check your connection and try again."
+        );
+      } else {
+        setUpdateError(
+          err instanceof Error ? err.message : "Failed to update brief."
+        );
+      }
+      return false;
     } finally {
-      setIsUpdating(false);
+      window.clearTimeout(timeoutId);
+      if (updateAbortRef.current === controller) {
+        updateAbortRef.current = null;
+      }
+      if (requestId === updateRequestIdRef.current) {
+        setIsUpdating(false);
+      }
     }
   };
 
@@ -228,16 +327,34 @@ export default function App() {
   };
 
   const handleReset = () => {
+    analyzeRequestIdRef.current += 1;
+    updateRequestIdRef.current += 1;
+    analyzeAbortRef.current?.abort();
+    updateAbortRef.current?.abort();
+    analyzeAbortRef.current = null;
+    updateAbortRef.current = null;
+    setIsAnalyzing(false);
+    setIsUpdating(false);
     setRequestText("");
     setPastedRequestText("");
     setAnalyzedText("");
     setProjectTypeOverride("");
     setAnalysis(null);
+    setActiveTab("evidence");
+    setShowHighlightView(true);
+    setDismissedConflictIds(new Set());
     latestBriefMarkdownRef.current = null;
     setLastReplyText(null);
     setSelectedItemId(null);
     setAnalyzeError(null);
     setUpdateError(null);
+    setCopyError(null);
+    setCopiedTopBrief(false);
+  };
+
+  const handleDismissConflict = (id: string) => {
+    setDismissedConflictIds((prev) => new Set(prev).add(id));
+    latestBriefMarkdownRef.current = null;
   };
 
   const navigateToLandingSection = (sectionId: string) => {
@@ -300,25 +417,76 @@ export default function App() {
     });
   };
 
+  const inputLang = detectLanguage(requestText);
+  const inputLangAttr = inputLang === "ta" || inputLang === "hi" ? inputLang : undefined;
+  const analysisLang = analysis?.language ?? "en";
+  const analysisLangAttr =
+    analysisLang === "ta" || analysisLang === "hi" ? analysisLang : undefined;
+
+  const visibleConflicts = (analysis?.conflicts ?? []).filter(
+    (c) => !dismissedConflictIds.has(c.id)
+  );
+  const analysisForBrief =
+    analysis && dismissedConflictIds.size > 0
+      ? { ...analysis, conflicts: visibleConflicts }
+      : analysis;
+  const conflictQuestionItems: Item[] = visibleConflicts.map((c) => ({
+    id: c.id,
+    status: "unclear",
+    category:
+      c.kind === "budget"
+        ? "budget"
+        : c.kind === "deadline"
+          ? "date"
+          : "scope",
+    title: c.title,
+    quote: `"${c.quotes[0].quote}" vs "${c.quotes[1].quote}"`,
+    question: c.question,
+    priority: 1,
+    source: "rules",
+  }));
+  const itemsForQuestions =
+    analysis && conflictQuestionItems.length > 0
+      ? [...conflictQuestionItems, ...analysis.items]
+      : (analysis?.items ?? []);
+
   const handleCopyFullBriefTop = async () => {
-    if (!analysis) {
+    if (isAnalyzing) return;
+    if (!analysisForBrief) {
       const firstSample = SAMPLE_REQUESTS[0];
       handleLoadSample(firstSample.text);
       await runAnalyze(firstSample.text, "");
       return;
     }
+    setCopyError(null);
     const markdown =
       latestBriefMarkdownRef.current ??
       formatEditableBriefMarkdown(
-        analysis,
-        buildEditableBriefFields(analysis),
+        analysisForBrief,
+        buildEditableBriefFields(analysisForBrief),
         [],
         pastedRequestText || analyzedText
       );
-    await navigator.clipboard.writeText(markdown);
+    const ok = await copyTextToClipboard(markdown);
+    if (!ok) {
+      setCopyError(COPY_FAILED_MESSAGE);
+      return;
+    }
     setCopiedTopBrief(true);
     setTimeout(() => setCopiedTopBrief(false), 1800);
   };
+
+  const trimmedRequest = requestText.trim();
+  const isRequestTooShort = trimmedRequest.length < 5;
+  const isRequestTooLong = requestText.length > 4000;
+  const isAnalyzeDisabled = isAnalyzing || isRequestTooShort || isRequestTooLong;
+  const canReset =
+    Boolean(analysis) ||
+    requestText.length > 0 ||
+    Boolean(analyzeError) ||
+    Boolean(updateError) ||
+    Boolean(copyError) ||
+    selectedItemId !== null;
 
   const confirmedCount =
     analysis?.items.filter((i) => i.status === "confirmed").length ?? 0;
@@ -327,7 +495,7 @@ export default function App() {
   const missingCount =
     analysis?.items.filter((i) => i.status === "missing").length ?? 0;
   const clientQuestionCount = analysis
-    ? deduplicateClientQuestions(analysis.items, analysis.projectType).length
+    ? deduplicateClientQuestions(itemsForQuestions, analysis.projectType).length
     : 0;
 
   return (
@@ -586,7 +754,7 @@ export default function App() {
                     <h2 className="text-sm font-semibold text-slate-900">
                       Client Project Request
                     </h2>
-                    {analysis && (
+                    {canReset && (
                       <button
                         type="button"
                         onClick={handleReset}
@@ -605,8 +773,9 @@ export default function App() {
                       <button
                         key={sample.id}
                         type="button"
+                        disabled={isAnalyzing}
                         onClick={() => handleLoadSample(sample.text)}
-                        className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+                        className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
                       >
                         {sample.label}
                       </button>
@@ -620,17 +789,36 @@ export default function App() {
                       </label>
                       <textarea
                         id="client-request-input"
+                        lang={inputLangAttr}
                         value={requestText}
-                        onChange={(e) => setRequestText(e.target.value)}
+                        onChange={(e) => {
+                          setRequestText(e.target.value);
+                          if (analyzeError) setAnalyzeError(null);
+                          if (copyError) setCopyError(null);
+                        }}
                         rows={8}
-                        maxLength={4000}
                         placeholder="Paste one client email, DM, or inquiry here (5 to 4,000 characters)..."
                         className="w-full rounded-lg border border-slate-300 bg-slate-50/50 p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
                       />
-                      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
                         <span>In-memory only · nothing saved on server</span>
-                        <span>{requestText.length} / 4000</span>
+                        <span className={isRequestTooLong ? "font-semibold text-red-700" : undefined}>
+                          {requestText.length} / 4000
+                        </span>
                       </div>
+                      {isRequestTooLong ? (
+                        <p className="mt-1 text-xs font-medium text-red-700" aria-live="polite" role="alert">
+                          Client request must not exceed 4,000 characters ({requestText.length} entered). Shorten it before analyzing.
+                        </p>
+                      ) : isRequestTooShort ? (
+                        <p className="mt-1 text-xs text-slate-500">
+                          {requestText.length === 0
+                            ? "Enter at least 5 characters to analyze a request."
+                            : trimmedRequest.length === 0
+                              ? "Whitespace-only input cannot be analyzed — enter at least 5 non-space characters."
+                              : `Enter at least 5 characters (${trimmedRequest.length}/5 minimum).`}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -643,13 +831,14 @@ export default function App() {
                         </label>
                         <select
                           id="project-type-select"
+                          disabled={isAnalyzing}
                           value={projectTypeOverride}
                           onChange={(e) =>
                             handleProjectTypeChange(
                               e.target.value as "" | ProjectType
                             )
                           }
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:opacity-60 focus:border-blue-700 focus:outline-none"
                         >
                           {PROJECT_TYPES.map((opt) => (
                             <option key={opt.value || "auto"} value={opt.value}>
@@ -661,8 +850,8 @@ export default function App() {
 
                       <button
                         type="submit"
-                        disabled={isAnalyzing}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                        disabled={isAnalyzeDisabled}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-60 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
                       >
                         {isAnalyzing ? (
                           <>
@@ -675,8 +864,14 @@ export default function App() {
                       </button>
                     </div>
 
+                    {isAnalyzing && (
+                      <p className="text-xs text-slate-600" aria-live="polite">
+                        Analyzing client request...
+                      </p>
+                    )}
+
                     {analyzeError && (
-                      <p className="text-xs font-medium text-red-700" role="alert">
+                      <p className="text-xs font-medium text-red-700" aria-live="polite" role="alert">
                         {analyzeError}
                       </p>
                     )}
@@ -701,11 +896,24 @@ export default function App() {
                           <HighlightedEvidenceText
                             text={analyzedText}
                             items={analysis.items}
+                            conflicts={visibleConflicts}
                             sourceFilter="initial"
                             selectedItemId={selectedItemId}
+                            lang={analysisLangAttr}
                             onSelectItem={(id) => {
                               setSelectedItemId(id);
                               setActiveTab("evidence");
+                            }}
+                            onSelectConflict={(conflictId) => {
+                              setActiveTab("evidence");
+                              requestAnimationFrame(() => {
+                                document
+                                  .getElementById(`conflict-card-${conflictId}`)
+                                  ?.scrollIntoView({
+                                    behavior: "smooth",
+                                    block: "nearest",
+                                  });
+                              });
                             }}
                           />
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -717,6 +925,12 @@ export default function App() {
                               <span className="inline-block h-2.5 w-2.5 rounded-sm bg-amber-200 border border-amber-500" />
                               <span>Unclear / vague term</span>
                             </span>
+                            {visibleConflicts.length > 0 && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-orange-200 border border-orange-500" />
+                                <span>Conflicting statement</span>
+                              </span>
+                            )}
                           </div>
                         </>
                       )}
@@ -731,6 +945,7 @@ export default function App() {
                     lastReplyText={lastReplyText}
                     items={analysis.items}
                     selectedItemId={selectedItemId}
+                    lang={analysisLangAttr}
                     onSelectItem={(id) => {
                       setSelectedItemId(id);
                       setActiveTab("evidence");
@@ -742,8 +957,23 @@ export default function App() {
 
               {/* Right Column: Structured Brief, Evidence & Questions */}
               <div id="workspace-output" className="lg:col-span-7 min-w-0 space-y-5">
+                {copyError && (
+                  <p
+                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700"
+                    aria-live="polite"
+                    role="alert"
+                  >
+                    {copyError}
+                  </p>
+                )}
+
                 {isAnalyzing && !analysis ? (
-                  <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4 animate-pulse shadow-xs">
+                  <div
+                    aria-live="polite"
+                    aria-busy="true"
+                    className="rounded-xl border border-slate-200 bg-white p-6 space-y-4 animate-pulse shadow-xs"
+                  >
+                    <p className="sr-only">Analyzing client request...</p>
                     <div className="h-5 w-48 rounded bg-slate-200" />
                     <div className="h-20 w-full rounded bg-slate-100" />
                     <div className="h-20 w-full rounded bg-slate-100" />
@@ -772,16 +1002,18 @@ export default function App() {
                       {requestText.trim().length >= 5 && (
                         <button
                           type="button"
+                          disabled={isAnalyzeDisabled}
                           onClick={() => runAnalyze(requestText, projectTypeOverride)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                         >
                           <span>Analyze Current Request</span>
                         </button>
                       )}
                       <button
                         type="button"
+                        disabled={isAnalyzing}
                         onClick={handleCopyFullBriefTop}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                       >
                         <span>Try Sample Request</span>
                       </button>
@@ -795,6 +1027,11 @@ export default function App() {
                         <span className="font-semibold text-slate-900">
                           {PROJECT_TYPE_LABELS[analysis.projectType]} Project
                         </span>
+                        {analysisLang !== "en" && (
+                          <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
+                            {LANGUAGE_LABELS[analysisLang]}
+                          </span>
+                        )}
                         <span className="text-slate-300" aria-hidden="true">
                           ·
                         </span>
@@ -847,6 +1084,9 @@ export default function App() {
                         }`}
                       >
                         Evidence & Gaps ({analysis.items.length})
+                        {visibleConflicts.length > 0
+                          ? ` · ${visibleConflicts.length} ${visibleConflicts.length === 1 ? "conflict" : "conflicts"}`
+                          : ""}
                       </button>
                       <button
                         type="button"
@@ -877,19 +1117,30 @@ export default function App() {
                     </div>
 
                     {activeTab === "evidence" && (
-                      <EvidencePanel
-                        items={analysis.items}
-                        selectedItemId={selectedItemId}
-                        onSelectItem={setSelectedItemId}
-                        onUpdateItem={handleUpdateItem}
-                        onDeleteItem={handleDeleteItem}
-                      />
+                      <>
+                        {visibleConflicts.length > 0 && (
+                          <ConflictPanel
+                            conflicts={visibleConflicts}
+                            onDismiss={handleDismissConflict}
+                          />
+                        )}
+                        <EvidencePanel
+                          items={analysis.items}
+                          conflicts={visibleConflicts}
+                          selectedItemId={selectedItemId}
+                          lang={analysisLangAttr}
+                          onSelectItem={setSelectedItemId}
+                          onUpdateItem={handleUpdateItem}
+                          onDeleteItem={handleDeleteItem}
+                        />
+                      </>
                     )}
 
-                    {activeTab === "brief" && (
+                    {activeTab === "brief" && analysisForBrief && (
                       <DraftBriefPanel
-                        analysis={analysis}
+                        analysis={analysisForBrief}
                         originalText={pastedRequestText || analyzedText}
+                        lang={analysisLangAttr}
                         onBriefTextChange={(markdown) => {
                           latestBriefMarkdownRef.current = markdown;
                         }}
@@ -898,8 +1149,9 @@ export default function App() {
 
                     {activeTab === "questions" && (
                       <QuestionsPanel
-                        items={analysis.items}
+                        items={itemsForQuestions}
                         projectType={analysis.projectType}
+                        language={analysisLang}
                         onUpdateItem={handleUpdateItem}
                       />
                     )}

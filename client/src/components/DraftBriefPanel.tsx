@@ -5,6 +5,8 @@ import {
   buildConfirmedBriefSections,
   buildEditableBriefFields,
   computeChecklistProgress,
+  COPY_FAILED_MESSAGE,
+  copyTextToClipboard,
   type EditableBriefFields,
   formatDeliverablesChecklistText,
   formatEditableBriefMarkdown,
@@ -15,6 +17,7 @@ interface DraftBriefPanelProps {
   analysis: Analysis;
   originalText: string;
   onBriefTextChange?: (markdown: string) => void;
+  lang?: string;
 }
 
 const SECTION_CONFIG: Array<{
@@ -89,6 +92,7 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   analysis,
   originalText,
   onBriefTextChange,
+  lang,
 }) => {
   const sections = buildConfirmedBriefSections(analysis);
   const defaultFields = useMemo(
@@ -123,6 +127,7 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   const [isMarkdownDirty, setIsMarkdownDirty] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [copiedChecklist, setCopiedChecklist] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [justSavedBrief, setJustSavedBrief] = useState(false);
 
   // Sync only when underlying verified analysis changes (new request or client reply),
@@ -239,14 +244,24 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   };
 
   const handleCopyBrief = async () => {
-    await navigator.clipboard.writeText(activeMarkdown);
+    setCopyError(null);
+    const ok = await copyTextToClipboard(activeMarkdown);
+    if (!ok) {
+      setCopyError(COPY_FAILED_MESSAGE);
+      return;
+    }
     setCopiedBrief(true);
     setTimeout(() => setCopiedBrief(false), 1800);
   };
 
   const handleCopyChecklist = async () => {
+    setCopyError(null);
     const text = formatDeliverablesChecklistText(analysis, customDeliverables);
-    await navigator.clipboard.writeText(text);
+    const ok = await copyTextToClipboard(text);
+    if (!ok) {
+      setCopyError(COPY_FAILED_MESSAGE);
+      return;
+    }
     setCopiedChecklist(true);
     setTimeout(() => setCopiedChecklist(false), 1800);
   };
@@ -350,8 +365,14 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
           </div>
         </div>
 
+        {copyError && (
+          <p className="mt-3 text-xs font-medium text-red-700" aria-live="polite" role="alert">
+            {copyError}
+          </p>
+        )}
+
         {justSavedBrief && (
-          <p className="mt-3 text-xs font-medium text-emerald-700">
+          <p className="mt-3 text-xs font-medium text-emerald-700" aria-live="polite">
             Brief edits saved for this session. Original client quotes remain untouched.
           </p>
         )}
@@ -457,7 +478,10 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
                 Original Client Request
               </h4>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+            <div
+              lang={lang}
+              className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed"
+            >
               {originalText.length > 0 ? originalText : "To be confirmed"}
             </div>
           </div>
@@ -671,6 +695,7 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
           )}
         </div>
         <textarea
+          lang={lang}
           value={editableMarkdown}
           onChange={(e) => {
             setEditableMarkdown(e.target.value);

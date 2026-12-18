@@ -1,8 +1,17 @@
+import { translateQuestionToClientLanguage } from "../../../shared/language.ts";
 import {
   deduplicateClientQuestions,
   type DeduplicatedQuestion,
 } from "../../../shared/questionDeduplicator.ts";
-import type { Analysis, Item, ItemCategory, Priority, ProjectType } from "../../../shared/schema.ts";
+import type {
+  Analysis,
+  Conflict,
+  DetectedLanguage,
+  Item,
+  ItemCategory,
+  Priority,
+  ProjectType,
+} from "../../../shared/schema.ts";
 
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   website: "Website",
@@ -89,8 +98,25 @@ function deduplicateBriefSectionItems(items: Item[]): Item[] {
   return seen;
 }
 
+export function isItemInConflict(
+  item: Pick<Item, "start" | "end"> & { source?: Item["source"] },
+  conflicts?: Conflict[]
+): boolean {
+  if (!conflicts || conflicts.length === 0) return false;
+  if (item.source === "client-reply") return false;
+  if (typeof item.start !== "number" || typeof item.end !== "number") {
+    return false;
+  }
+  return conflicts.some((conflict) =>
+    conflict.quotes.some((q) => item.start! < q.end && item.end! > q.start)
+  );
+}
+
 export function buildConfirmedBriefSections(analysis: Analysis): BriefSections {
-  const confirmed = analysis.items.filter((item) => item.status === "confirmed");
+  const conflicts = analysis.conflicts ?? [];
+  const confirmed = analysis.items.filter(
+    (item) => item.status === "confirmed" && !isItemInConflict(item, conflicts)
+  );
   const openItemsCount = analysis.items.filter(
     (item) => item.status === "unclear" || item.status === "missing"
   ).length;
@@ -132,9 +158,15 @@ export function buildConfirmedBriefSections(analysis: Analysis): BriefSections {
   };
 }
 
-function formatConfirmedLines(items: Item[]): string[] {
+const CONFLICT_FALLBACK_TEXT =
+  "To be confirmed (conflicting statements, see Conflicting Statements below)";
+
+function formatConfirmedLines(
+  items: Item[],
+  fallbackText = "- To be confirmed"
+): string[] {
   if (items.length === 0) {
-    return ["- To be confirmed"];
+    return [fallbackText];
   }
   return items.map((item) =>
     item.quote
@@ -156,8 +188,11 @@ export interface EditableBriefFields {
   notes: string;
 }
 
-function itemsToEditableText(items: Item[]): string {
-  if (items.length === 0) return "To be confirmed";
+function itemsToEditableText(
+  items: Item[],
+  emptyText = "To be confirmed"
+): string {
+  if (items.length === 0) return emptyText;
   return items
     .map((item) =>
       item.quote ? `${item.title} (Evidence: "${item.quote}")` : item.title
@@ -167,7 +202,22 @@ function itemsToEditableText(items: Item[]): string {
 
 export function buildEditableBriefFields(analysis: Analysis): EditableBriefFields {
   const sections = buildConfirmedBriefSections(analysis);
-  const confirmedCount = analysis.items.filter((i) => i.status === "confirmed").length;
+  const conflicts = analysis.conflicts ?? [];
+  const conflictCount = conflicts.length;
+  const confirmedCount = analysis.items.filter(
+    (i) => i.status === "confirmed" && !isItemInConflict(i, conflicts)
+  ).length;
+  const totalToBeConfirmed = sections.openItemsCount + conflictCount;
+  const countsSummary =
+    conflictCount > 0
+      ? `${confirmedCount} confirmed, ${totalToBeConfirmed} to be confirmed, ${conflictCount} conflicting`
+      : `${confirmedCount} confirmed, ${sections.openItemsCount} to be confirmed`;
+
+  const hasBudgetConflict = conflicts.some((c) => c.kind === "budget");
+  const hasDeadlineConflict = conflicts.some((c) => c.kind === "deadline");
+  const hasScopeOrQtyConflict = conflicts.some(
+    (c) => c.kind === "quantity" || c.kind === "scope"
+  );
 
   const confirmedScopeOnly = sections.scopeAndFeatures.filter(
     (i) => i.category === "scope"
@@ -182,14 +232,23 @@ export function buildEditableBriefFields(analysis: Analysis): EditableBriefField
   );
 
   return {
-    overview: `${sections.projectTypeLabel} project brief built strictly from confirmed client statements (${confirmedCount} confirmed, ${sections.openItemsCount} to be confirmed).`,
-    confirmedScope: itemsToEditableText(confirmedScopeOnly),
+    overview: `${sections.projectTypeLabel} project brief built strictly from confirmed client statements (${countsSummary}).`,
+    confirmedScope: itemsToEditableText(
+      confirmedScopeOnly,
+      hasScopeOrQtyConflict ? CONFLICT_FALLBACK_TEXT : "To be confirmed"
+    ),
     requiredFeatures: itemsToEditableText(confirmedFeaturesOnly),
     pagesAndDeliverables: itemsToEditableText(sections.deliverables),
     existingContext: itemsToEditableText(sections.existingContext),
     contentResponsibilities: itemsToEditableText(sections.responsibilities),
-    deadline: itemsToEditableText(sections.timeline),
-    budget: itemsToEditableText(sections.budget),
+    deadline: itemsToEditableText(
+      sections.timeline,
+      hasDeadlineConflict ? CONFLICT_FALLBACK_TEXT : "To be confirmed"
+    ),
+    budget: itemsToEditableText(
+      sections.budget,
+      hasBudgetConflict ? CONFLICT_FALLBACK_TEXT : "To be confirmed"
+    ),
     definitionOfDone: itemsToEditableText(definitionOfDoneItems),
     notes: "",
   };
@@ -299,9 +358,10 @@ export function formatEditableBriefMarkdown(
         )
       : ["- None — all tracked items confirmed."];
 
+  const conflicts = analysis.conflicts ?? [];
   const lines = [
     `# Project Brief — ${sections.projectTypeLabel}`,
-    `Status: ${sections.openItemsCount > 0 ? "Draft (Items To be confirmed)" : "Confirmed"}`,
+    `Status: ${sections.openItemsCount + conflicts.length > 0 ? "Draft (Items To be confirmed)" : "Confirmed"}`,
     "",
     "## Project Overview",
     fields.overview.trim() || "To be confirmed",
@@ -344,7 +404,21 @@ export function formatEditableBriefMarkdown(
     ...standardDeliverableLines,
     "",
     "## Unresolved Items (To be confirmed)",
-    ...unresolvedLines,
+    ...unresolvedLines
+  );
+
+  if (conflicts.length > 0) {
+    lines.push(
+      "",
+      "## Conflicting Statements",
+      ...conflicts.map(
+        (c) =>
+          `- ${c.title}: "${c.quotes[0].quote}" [${c.quotes[0].start}..${c.quotes[0].end}] vs "${c.quotes[1].quote}" [${c.quotes[1].start}..${c.quotes[1].end}] — To be confirmed — Ask: ${c.question}`
+      )
+    );
+  }
+
+  lines.push(
     "",
     "## Original Client Request",
     originalText.length > 0 ? originalText : "To be confirmed"
@@ -401,9 +475,27 @@ export function formatDraftBriefMarkdown(
         )
       : ["- None — all tracked items confirmed."];
 
+  const conflicts = analysis.conflicts ?? [];
+  const hasBudgetConflict = conflicts.some((c) => c.kind === "budget");
+  const hasDeadlineConflict = conflicts.some((c) => c.kind === "deadline");
+  const hasScopeOrQtyConflict = conflicts.some(
+    (c) => c.kind === "quantity" || c.kind === "scope"
+  );
+  const conflictLines =
+    conflicts.length > 0
+      ? [
+          "",
+          "## Conflicting Statements",
+          ...conflicts.map(
+            (c) =>
+              `- ${c.title}: "${c.quotes[0].quote}" [${c.quotes[0].start}..${c.quotes[0].end}] vs "${c.quotes[1].quote}" [${c.quotes[1].start}..${c.quotes[1].end}] — To be confirmed — Ask: ${c.question}`
+          ),
+        ]
+      : [];
+
   return [
     `# Project Brief — ${sections.projectTypeLabel}`,
-    `Status: ${sections.openItemsCount > 0 ? "Draft (Items To be confirmed)" : "Confirmed"}`,
+    `Status: ${sections.openItemsCount + conflicts.length > 0 ? "Draft (Items To be confirmed)" : "Confirmed"}`,
     "",
     "## Confirmed Deliverables Checklist",
     ...deliverableLines,
@@ -412,16 +504,25 @@ export function formatDraftBriefMarkdown(
     ...standardDeliverableLines,
     "",
     "## Scope & Features (Confirmed Only)",
-    ...formatConfirmedLines(sections.scopeAndFeatures),
+    ...formatConfirmedLines(
+      sections.scopeAndFeatures,
+      hasScopeOrQtyConflict ? `- ${CONFLICT_FALLBACK_TEXT}` : "- To be confirmed"
+    ),
     "",
     "## Existing Project Context",
     ...formatConfirmedLines(sections.existingContext),
     "",
     "## Timeline & Deadlines",
-    ...formatConfirmedLines(sections.timeline),
+    ...formatConfirmedLines(
+      sections.timeline,
+      hasDeadlineConflict ? `- ${CONFLICT_FALLBACK_TEXT}` : "- To be confirmed"
+    ),
     "",
     "## Budget",
-    ...formatConfirmedLines(sections.budget),
+    ...formatConfirmedLines(
+      sections.budget,
+      hasBudgetConflict ? `- ${CONFLICT_FALLBACK_TEXT}` : "- To be confirmed"
+    ),
     "",
     "## Responsibilities & Client Inputs",
     ...formatConfirmedLines(sections.responsibilities),
@@ -431,6 +532,7 @@ export function formatDraftBriefMarkdown(
     "",
     "## Unresolved Items (To be confirmed)",
     ...unresolvedLines,
+    ...conflictLines,
     "",
     "## Original Client Request",
     originalText.length > 0 ? originalText : "To be confirmed",
@@ -463,7 +565,8 @@ export function formatClientQuestionsEmail(
   itemsOrQuestions: Item[] | DeduplicatedQuestion[],
   selectedIds?: Set<string>,
   projectType?: ProjectType,
-  editedQuestions?: Record<string, string>
+  editedQuestions?: Record<string, string>,
+  clientLanguage: DetectedLanguage = "en"
 ): string {
   const deduplicated: DeduplicatedQuestion[] =
     itemsOrQuestions.length > 0 && "sourceItemIds" in itemsOrQuestions[0]
@@ -491,11 +594,21 @@ export function formatClientQuestionsEmail(
     "",
   ];
 
+  const translateTarget =
+    clientLanguage === "ta" || clientLanguage === "hi" ? clientLanguage : null;
+
+  const pushQuestionLines = (num: number, q: DeduplicatedQuestion) => {
+    lines.push(`${num}. ${q.question}`);
+    if (translateTarget) {
+      lines.push(`   ${translateQuestionToClientLanguage(q, translateTarget)}`);
+    }
+  };
+
   let idx = 1;
   if (p1.length > 0) {
     lines.push("Must clarify first:");
     for (const q of p1) {
-      lines.push(`${idx++}. ${q.question}`);
+      pushQuestionLines(idx++, q);
     }
     lines.push("");
   }
@@ -503,7 +616,7 @@ export function formatClientQuestionsEmail(
   if (p2.length > 0) {
     lines.push("Needed before quoting:");
     for (const q of p2) {
-      lines.push(`${idx++}. ${q.question}`);
+      pushQuestionLines(idx++, q);
     }
     lines.push("");
   }
@@ -511,7 +624,7 @@ export function formatClientQuestionsEmail(
   if (p3.length > 0) {
     lines.push("Helpful follow-up details:");
     for (const q of p3) {
-      lines.push(`${idx++}. ${q.question}`);
+      pushQuestionLines(idx++, q);
     }
     lines.push("");
   }
@@ -541,3 +654,46 @@ export const SAMPLE_REQUESTS: Array<{
     text: "Hey, can you edit a cinematic promo video for our product launch this week? We need 16:9 and 9:16 versions for YouTube and Instagram Reels, with some subtitles and background music. I will send our raw footage tomorrow, let's keep pricing reasonable.",
   },
 ];
+
+export const COPY_FAILED_MESSAGE =
+  "Copy failed. Select the text and copy it manually.";
+
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === "function"
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback to hidden textarea + document.execCommand("copy")
+    }
+  }
+
+  if (typeof document === "undefined") {
+    return false;
+  }
+
+  let textarea: HTMLTextAreaElement | null = null;
+  try {
+    textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.setAttribute("aria-hidden", "true");
+    textarea.className =
+      "fixed -left-[9999px] top-0 opacity-0 pointer-events-none";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    return Boolean(document.execCommand("copy"));
+  } catch {
+    return false;
+  } finally {
+    if (textarea && textarea.parentNode) {
+      textarea.parentNode.removeChild(textarea);
+    }
+  }
+}

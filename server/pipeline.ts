@@ -6,6 +6,11 @@ import {
   type ProjectType,
 } from "../shared/schema.ts";
 import {
+  detectLanguage,
+  WB_END,
+  WB_START,
+} from "../shared/language.ts";
+import {
   computeQuestionSimilarity,
   detectQuestionIntent,
 } from "../shared/questionDeduplicator.ts";
@@ -21,6 +26,7 @@ import {
   extractConfirmedFromRules,
   extractUnclearFromRules,
 } from "./rulesEngine.ts";
+import { detectConflicts } from "./conflictDetector.ts";
 import { type CandidateItem, verifyAndFilterItems } from "./verifier.ts";
 
 export interface AnalyzeOptions {
@@ -37,20 +43,32 @@ export interface UpdateOptions {
 }
 
 const CONCEPT_SYNONYMS: Array<[RegExp, string]> = [
-  [/\b(?:web\s+site|websites?)\b/gi, "website"],
-  [/\b(?:landing\s+pages?|one-?pager|single\s+page)\b/gi, "landing page"],
-  [/\b(?:home\s+page|homepage)\b/gi, "homepage"],
-  [/\b(?:e-?commerce\s+store|online\s+store|e-?commerce\s+website)\b/gi, "ecommerce store"],
-  [/\b(?:online\s+booking|appointment\s+booking|booking\s+system|booking)\b/gi, "booking system"],
-  [/\b(?:contact\s+form|inquiry\s+form)\b/gi, "contact form"],
-  [/\b(?:user\s+login|login|authentication|user\s+accounts?)\b/gi, "authentication"],
-  [/\b(?:payments?|payment\s+processing|checkout)\b/gi, "payments"],
-  [/\b(?:voice-?over|narration)\b/gi, "voiceover"],
-  [/\b(?:subtitles|captions)\b/gi, "subtitles"],
-  [/\b(?:brand\s+identity|brand\s+guidelines)\b/gi, "brand guidelines"],
-  [/\b(?:wordpress\s+site|wordpress)\b/gi, "wordpress"],
-  [/\b(?:webflow\s+site|webflow)\b/gi, "webflow"],
-  [/\b(?:shopify\s+store|shopify)\b/gi, "shopify"],
+  [new RegExp(`${WB_START}(?:web\\s+site|websites?)${WB_END}`, "giu"), "website"],
+  [
+    new RegExp(`${WB_START}(?:landing\\s+pages?|one-?pager|single\\s+page)${WB_END}`, "giu"),
+    "landing page",
+  ],
+  [new RegExp(`${WB_START}(?:home\\s+page|homepage)${WB_END}`, "giu"), "homepage"],
+  [
+    new RegExp(`${WB_START}(?:e-?commerce\\s+store|online\\s+store|e-?commerce\\s+website)${WB_END}`, "giu"),
+    "ecommerce store",
+  ],
+  [
+    new RegExp(`${WB_START}(?:online\\s+booking|appointment\\s+booking|booking\\s+system|booking)${WB_END}`, "giu"),
+    "booking system",
+  ],
+  [new RegExp(`${WB_START}(?:contact\\s+form|inquiry\\s+form)${WB_END}`, "giu"), "contact form"],
+  [
+    new RegExp(`${WB_START}(?:user\\s+login|login|authentication|user\\s+accounts?)${WB_END}`, "giu"),
+    "authentication",
+  ],
+  [new RegExp(`${WB_START}(?:payments?|payment\\s+processing|checkout)${WB_END}`, "giu"), "payments"],
+  [new RegExp(`${WB_START}(?:voice-?over|narration)${WB_END}`, "giu"), "voiceover"],
+  [new RegExp(`${WB_START}(?:subtitles|captions)${WB_END}`, "giu"), "subtitles"],
+  [new RegExp(`${WB_START}(?:brand\\s+identity|brand\\s+guidelines)${WB_END}`, "giu"), "brand guidelines"],
+  [new RegExp(`${WB_START}(?:wordpress\\s+site|wordpress)${WB_END}`, "giu"), "wordpress"],
+  [new RegExp(`${WB_START}(?:webflow\\s+site|webflow)${WB_END}`, "giu"), "webflow"],
+  [new RegExp(`${WB_START}(?:shopify\\s+store|shopify)${WB_END}`, "giu"), "shopify"],
 ];
 
 function stripItemPrefix(title: string): string {
@@ -66,7 +84,7 @@ export function normalizeConfirmedConcept(item: Pick<Item, "title" | "quote" | "
   const raw = (item.quote || stripItemPrefix(item.title)).toLowerCase();
   let normalized = raw
     .replace(/^(?:a|an|the|new|our|my|this|their|existing|current|old)\s+/i, "")
-    .replace(/\b(?:a|an|the|new|our|my|this|their)\b/gi, " ")
+    .replace(new RegExp(`${WB_START}(?:a|an|the|new|our|my|this|their)${WB_END}`, "giu"), " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -456,9 +474,11 @@ export async function analyzeRequest(
 
   return AnalysisSchema.parse({
     projectType,
+    language: detectLanguage(text),
     items: sortItems(crossChecked),
     rejectedCount,
     aiUsed,
+    conflicts: detectConflicts(text),
   });
 }
 
@@ -558,8 +578,10 @@ export async function updateAnalysisWithReply(
 
   return AnalysisSchema.parse({
     projectType,
+    language: detectLanguage(combinedText),
     items: finalItems,
     rejectedCount: existingAnalysis.rejectedCount + replyRejectedCount,
     aiUsed: existingAnalysis.aiUsed || replyAiUsed,
+    conflicts: existingAnalysis.conflicts ?? [],
   });
 }

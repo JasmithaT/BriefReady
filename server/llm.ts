@@ -14,6 +14,29 @@ export interface LlmConfig {
   baseUrl?: string;
 }
 
+const AI_TIMEOUT_MS =
+  Number(process.env.LLM_TIMEOUT_MS) > 0
+    ? Number(process.env.LLM_TIMEOUT_MS)
+    : 8000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`AI request timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 const DEPRECATED_GEMINI_MODELS = new Set([
   "gemini-2.5-flash",
   "models/gemini-2.5-flash",
@@ -29,6 +52,10 @@ const DEPRECATED_GEMINI_MODELS = new Set([
 ]);
 
 export function resolveLlmConfig(): LlmConfig | null {
+  if (process.env.AI_ENABLED === "false") {
+    return null;
+  }
+
   const providerRaw = (process.env.LLM_PROVIDER || "gemini")
     .trim()
     .toLowerCase();
@@ -270,10 +297,12 @@ export async function runAiExtraction(
   }
 
   try {
-    const aiData =
+    const aiData = await withTimeout(
       config.provider === "openai"
-        ? await callOpenAiCompatible(config, text, projectType)
-        : await callGemini(config, text, projectType);
+        ? callOpenAiCompatible(config, text, projectType)
+        : callGemini(config, text, projectType),
+      AI_TIMEOUT_MS
+    );
 
     if (!aiData) {
       return { candidates: [], aiUsed: false };

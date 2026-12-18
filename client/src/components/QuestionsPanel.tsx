@@ -1,15 +1,24 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Pencil, X } from "lucide-react";
+import { translateQuestionToClientLanguage } from "../../../shared/language.ts";
 import { deduplicateClientQuestions } from "../../../shared/questionDeduplicator.ts";
-import type { Item, Priority, ProjectType } from "../../../shared/schema.ts";
+import type {
+  DetectedLanguage,
+  Item,
+  Priority,
+  ProjectType,
+} from "../../../shared/schema.ts";
 import {
   CATEGORY_LABELS,
+  COPY_FAILED_MESSAGE,
+  copyTextToClipboard,
   formatClientQuestionsEmail,
 } from "../utils/briefFormatter.ts";
 
 interface QuestionsPanelProps {
   items: Item[];
   projectType?: ProjectType;
+  language?: DetectedLanguage;
   onUpdateItem: (id: string, patch: Partial<Item>) => void;
 }
 
@@ -41,8 +50,12 @@ const PRIORITY_GROUPS: Array<{
 export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   items,
   projectType,
+  language = "en",
   onUpdateItem,
 }) => {
+  const canTranslate = language === "ta" || language === "hi";
+  const [askInClientLanguage, setAskInClientLanguage] = useState(false);
+
   const rawQuestionCount = useMemo(
     () =>
       items.filter(
@@ -70,10 +83,17 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   const [draftQuestion, setDraftQuestion] = useState("");
   const [copied, setCopied] = useState(false);
   const [copiedSingleId, setCopiedSingleId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedIds(new Set(deduplicatedQuestions.map((q) => q.id)));
   }, [deduplicatedQuestions]);
+
+  useEffect(() => {
+    if (!canTranslate) {
+      setAskInClientLanguage(false);
+    }
+  }, [canTranslate]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -88,19 +108,35 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   };
 
   const handleCopyEmail = async () => {
+    setCopyError(null);
     const email = formatClientQuestionsEmail(
       deduplicatedQuestions,
       selectedIds,
       projectType,
-      editedQuestions
+      editedQuestions,
+      canTranslate && askInClientLanguage ? language : "en"
     );
-    await navigator.clipboard.writeText(email);
+    const ok = await copyTextToClipboard(email);
+    if (!ok) {
+      setCopyError(COPY_FAILED_MESSAGE);
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleCopySingleQuestion = async (id: string, text: string) => {
-    await navigator.clipboard.writeText(text);
+  const handleCopySingleQuestion = async (
+    id: string,
+    englishText: string,
+    translatedText: string | null
+  ) => {
+    setCopyError(null);
+    const text = translatedText ? `${englishText}\n${translatedText}` : englishText;
+    const ok = await copyTextToClipboard(text);
+    if (!ok) {
+      setCopyError(COPY_FAILED_MESSAGE);
+      return;
+    }
     setCopiedSingleId(id);
     setTimeout(() => setCopiedSingleId((curr) => (curr === id ? null : curr)), 1800);
   };
@@ -145,19 +181,38 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
               : ""}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleCopyEmail}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 transition-colors whitespace-nowrap shrink-0"
-        >
-          {copied ? (
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {canTranslate && (
+            <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={askInClientLanguage}
+                onChange={(e) => setAskInClientLanguage(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-blue-800 focus:ring-blue-700"
+              />
+              <span>Ask in client&apos;s language</span>
+            </label>
           )}
-          <span>{copied ? "Questions Copied" : "Copy All Questions"}</span>
-        </button>
+          <button
+            type="button"
+            onClick={handleCopyEmail}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 transition-colors whitespace-nowrap shrink-0"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{copied ? "Questions Copied" : "Copy All Questions"}</span>
+          </button>
+        </div>
       </div>
+
+      {copyError && (
+        <p className="text-xs font-medium text-red-700" aria-live="polite" role="alert">
+          {copyError}
+        </p>
+      )}
 
       {PRIORITY_GROUPS.map((group) => {
         const groupItems = deduplicatedQuestions.filter(
@@ -181,6 +236,10 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                 const isSelected = selectedIds.has(q.id);
                 const isEditing = editingId === q.id;
                 const displayQuestion = editedQuestions[q.id] || q.question;
+                const translatedQuestion =
+                  canTranslate && askInClientLanguage
+                    ? translateQuestionToClientLanguage(q, language)
+                    : null;
 
                 return (
                   <div key={q.id} className="flex items-start gap-3 p-4">
@@ -257,9 +316,19 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                       ) : (
                         <label
                           htmlFor={`q-sel-${q.id}`}
-                          className="block cursor-pointer text-sm font-medium text-slate-900"
+                          className="block cursor-pointer space-y-1"
                         >
-                          {displayQuestion}
+                          <span className="block text-sm font-medium text-slate-900">
+                            {displayQuestion}
+                          </span>
+                          {translatedQuestion && (
+                            <span
+                              lang={language}
+                              className="block text-xs text-slate-600 leading-relaxed"
+                            >
+                              {translatedQuestion}
+                            </span>
+                          )}
                         </label>
                       )}
                     </div>
@@ -269,7 +338,11 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() =>
-                            handleCopySingleQuestion(q.id, displayQuestion)
+                            handleCopySingleQuestion(
+                              q.id,
+                              displayQuestion,
+                              translatedQuestion
+                            )
                           }
                           aria-label={`Copy question for ${q.title}`}
                           title="Copy question"

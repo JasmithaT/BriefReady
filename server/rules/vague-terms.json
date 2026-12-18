@@ -286,5 +286,567 @@
     "note": "There is no universal \"standard\" feature set across projects.",
     "question": "What specific items do you consider part of a \"standard\" package here?",
     "priority": 2
+  },
+  {
+    "term": "seekiram",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"seekiram\"",
+    "note": "\"Seekiram\" signals urgency without stating an exact calendar date or turnaround window.",
+    "question": "You mentioned \"seekiram\"—what exact target date or week do you need the first draft and final launch?",
+    "priority": 1
+  },
+  {
+    "term": "seekirama",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"seekirama\"",
+    "note": "\"Seekirama\" signals urgency without stating an exact delivery date.",
+    "question": "You mentioned \"seekirama\"—what exact calendar date should we aim for?",
+    "priority": 1
+  },
+  {
+    "term": "sikkiram",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"sikkiram\"",
+    "note": "\"Sikkiram\" signals urgency without stating an exact delivery date.",
+    "question": "You mentioned \"sikkiram\"—what exact date or timeframe do you need this completed by?",
+    "priority": 1
+  },
+  {
+    "term": "sikkirama",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"sikkirama\"",
+    "note": "\"Sikkirama\" signals urgency without stating an exact delivery date.",
+    "question": "You mentioned \"sikkirama\"—what exact calendar date should we target?",
+    "priority": 1
+  },
+  {
+    "term": "சீக்கிரம்",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"சீக்கிரம்\"",
+    "note": "\"சீக்கிரம்\" (quickly) has no concrete calendar deadline or milestone schedule.",
+    "question": "You mentioned \"சீக்கிரம்\"—what exact calendar date or week do you need this delivered by?",
+    "priority": 1
+  },
+  {
+    "term": "சீக்கிரமா",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"சீக்கிரமா\"",
+    "note": "\"சீக்கிரமா\" (quickly) has no concrete delivery date.",
+    "question": "You mentioned \"சீக்கிரமா\"—what exact delivery date works for you?",
+    "priority": 1
+  },
+  {
+    "term": "விரைவில்",
+    "category": "date",
+    "title": "Vague timeframe: \"விரைவில்\"",
+    "note": "\"விரைவில்\" (soon/quickly) does not give a fixed calendar deadline.",
+    "question": "You mentioned \"விரைவில்\"—what specific calendar date or week are you targeting?",
+    "priority": 1
+  },
+  {
+    "term": "விரைவா",
+    "category": "date",
+    "title": "Vague timeframe: \"விரைவா\"",
+    "note": "\"விரைவா\" (quickly) does not specify an exact launch or draft date.",
+    "question": "You mentioned \"விரைவா\"—what exact date do you need this completed by?",
+    "priority": 1
+  },
+  {
+    "term": "jaldi",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"jaldi\"",
+    "note": "\"Jaldi\" expresses urgency without specifying an exact delivery date or turnaround window.",
+    "question": "You mentioned \"jaldi\"—what exact calendar date do you need the first draft and final delivery?",
+    "priority": 1
+  },
+  {
+    "term": "जल्दी",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"जल्दी\"",
+    "note": "\"जल्दी\" (quickly) creates urgency without a concrete delivery date.",
+    "question": "You mentioned \"जल्दी\"—what exact launch or delivery date are you working toward?",
+    "priority": 1
+  },
+  {
+    "term": "जल्द",
+    "category": "date",
+    "title": "Unspecified urgent timeline: \"जल्द\"",
+    "note": "\"जल्द\" (soon) has no concrete calendar deadline.",
+    "question": "You mentioned \"जल्द\"—what specific date or week should we target?",
+    "priority": 1
+  },
+  {
+    "term": "romba",
+    "category": "scope",
+    "title": "Unquantified degree: \"romba\"",
+    "note": "\"Romba\" (very/much) is subjective and does not specify exact quantities, priority, or constraints.",
+    "question": "You mentioned \"romba\"—could you specify the exact numbers, constraints, or priorities you have in mind?",
+    "priority": 2
+  },
+  {
+    "term": "ரொம்ப",
+    "category": "scope",
+    "title": "Unquantified degree: \"ரொம்ப\"",
+    "note": "\"ரொம்ப\" (very/much) is subjective and needs concrete limits or numbers before estimating.",
+    "question": "You mentioned \"ரொம்ப\"—what exact limits, counts, or priority items should we plan around?",
+    "priority": 2
+  },
+  {
+    "term": "bahut",
+    "category": "scope",
+    "title": "Unquantified degree: \"bahut\"",
+    "note": "\"Bahut\" (very/many) does not provide measurable scope or budget criteria.",
+    "question": "You mentioned \"bahut\"—what exact numbers, requirements, or limits should we plan for?",
+    "priority": 2
+  },
+  {
+    "term": "bohot",
+    "category": "scope",
+    "title": "Unquantified degree: \"bohot\"",
+    "note": "\"Bohot\" (very/many) does not provide measurable scope or budget criteria.",
+    "question": "You mentioned \"bohot\"—what exact numbers or concrete requirements should we plan for?",
+    "priority": 2
+  },
+  {
+    "term": "बहुत",
+    "category": "scope",
+    "title": "Unquantified degree: \"बहुत\"",
+    "note": "\"बहुत\" (very/many) is subjective without concrete quantities or constraints.",
+    "question": "You mentioned \"बहुत\"—what exact counts or measurable requirements apply here?",
+    "priority": 2
+  },
+  {
+    "term": "konjam",
+    "category": "scope",
+    "title": "Unquantified amount: \"konjam\"",
+    "note": "\"Konjam\" (a little/some) leaves quantity, effort, or budget undefined.",
+    "question": "You mentioned \"konjam\"—what exact count, timeframe, or amount does that mean?",
+    "priority": 1
+  },
+  {
+    "term": "கொஞ்சம்",
+    "category": "scope",
+    "title": "Unquantified amount: \"கொஞ்சம்\"",
+    "note": "\"கொஞ்சம்\" (a little/some) does not give an exact count or measurable limit.",
+    "question": "You mentioned \"கொஞ்சம்\"—what exact number or amount should be included?",
+    "priority": 1
+  },
+  {
+    "term": "thoda",
+    "category": "scope",
+    "title": "Unquantified amount: \"thoda\"",
+    "note": "\"Thoda\" (a little/somewhat) does not give an exact count, budget, or timeframe.",
+    "question": "You mentioned \"thoda\"—what exact quantity, budget, or timeframe does that refer to?",
+    "priority": 1
+  },
+  {
+    "term": "thodi",
+    "category": "scope",
+    "title": "Unquantified amount: \"thodi\"",
+    "note": "\"Thodi\" (a little) does not specify an exact quantity or constraint.",
+    "question": "You mentioned \"thodi\"—what exact quantity or limit should we plan for?",
+    "priority": 1
+  },
+  {
+    "term": "thode",
+    "category": "scope",
+    "title": "Unquantified amount: \"thode\"",
+    "note": "\"Thode\" (a few/some) does not specify an exact quantity or constraint.",
+    "question": "You mentioned \"thode\"—what exact quantity, budget, or timeframe does that refer to?",
+    "priority": 1
+  },
+  {
+    "term": "थोड़ा",
+    "category": "scope",
+    "title": "Unquantified amount: \"थोड़ा\"",
+    "note": "\"थोड़ा\" (a little) leaves exact counts or limits undefined.",
+    "question": "You mentioned \"थोड़ा\"—what exact number or amount should we quote for?",
+    "priority": 1
+  },
+  {
+    "term": "थोड़ी",
+    "category": "scope",
+    "title": "Unquantified amount: \"थोड़ी\"",
+    "note": "\"थोड़ी\" (a little) leaves exact counts or limits undefined.",
+    "question": "You mentioned \"थोड़ी\"—what exact number or amount should we plan for?",
+    "priority": 1
+  },
+  {
+    "term": "थोड़े",
+    "category": "scope",
+    "title": "Unquantified amount: \"थोड़े\"",
+    "note": "\"थोड़े\" (a few/some) gives no exact unit count.",
+    "question": "You mentioned \"थोड़े\"—what is the exact item count you need?",
+    "priority": 1
+  },
+  {
+    "term": "nalla",
+    "category": "style",
+    "title": "Subjective quality term: \"nalla\"",
+    "note": "\"Nalla\" (good/nice) does not define visual style, layout references, or acceptance criteria.",
+    "question": "You mentioned \"nalla\"—could you share 2–3 reference examples that match the look and quality you want?",
+    "priority": 2
+  },
+  {
+    "term": "நல்ல",
+    "category": "style",
+    "title": "Subjective quality term: \"நல்ல\"",
+    "note": "\"நல்ல\" (good) gives no visual benchmark or measurable acceptance criteria.",
+    "question": "You mentioned \"நல்ல\"—can you share 2–3 examples or links showing the quality and style you expect?",
+    "priority": 2
+  },
+  {
+    "term": "நல்லா",
+    "category": "style",
+    "title": "Subjective quality term: \"நல்லா\"",
+    "note": "\"நல்லா\" (well/nice) leaves design direction open to interpretation.",
+    "question": "You mentioned \"நல்லா\"—do you have 2–3 visual references we should align on?",
+    "priority": 2
+  },
+  {
+    "term": "accha",
+    "category": "style",
+    "title": "Subjective quality term: \"accha\"",
+    "note": "\"Accha\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "acchi",
+    "category": "style",
+    "title": "Subjective quality term: \"acchi\"",
+    "note": "\"Acchi\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "acche",
+    "category": "style",
+    "title": "Subjective quality term: \"acche\"",
+    "note": "\"Acche\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "achha",
+    "category": "style",
+    "title": "Subjective quality term: \"achha\"",
+    "note": "\"Achha\" (good/nice) leaves visual expectations undefined.",
+    "question": "You mentioned \"achha\"—could you share 2–3 visual examples you want to match?",
+    "priority": 2
+  },
+  {
+    "term": "achhi",
+    "category": "style",
+    "title": "Subjective quality term: \"achhi\"",
+    "note": "\"Achhi\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "achhe",
+    "category": "style",
+    "title": "Subjective quality term: \"achhe\"",
+    "note": "\"Achhe\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "acha",
+    "category": "style",
+    "title": "Subjective quality term: \"acha\"",
+    "note": "\"Acha\" (good/nice) gives no concrete visual direction.",
+    "question": "You mentioned \"acha\"—could you share 2–3 visual examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "achi",
+    "category": "style",
+    "title": "Subjective quality term: \"achi\"",
+    "note": "\"Achi\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "ache",
+    "category": "style",
+    "title": "Subjective quality term: \"ache\"",
+    "note": "\"Ache\" (good/nice) leaves design style and quality standards unverified.",
+    "question": "You mentioned \"accha\"—could you share 2–3 reference links or examples you like?",
+    "priority": 2,
+    "requireLanguage": "hi"
+  },
+  {
+    "term": "अच्छा",
+    "category": "style",
+    "title": "Subjective quality term: \"अच्छा\"",
+    "note": "\"अच्छा\" (good/nice) gives no concrete aesthetic or acceptance benchmark.",
+    "question": "You mentioned \"अच्छा\"—could you share 2–3 reference sites or designs that match what you want?",
+    "priority": 2
+  },
+  {
+    "term": "अच्छी",
+    "category": "style",
+    "title": "Subjective quality term: \"अच्छी\"",
+    "note": "\"अच्छी\" (good/nice) gives no concrete visual or quality reference.",
+    "question": "You mentioned \"अच्छी\"—could you share 2–3 reference examples you like?",
+    "priority": 2
+  },
+  {
+    "term": "अच्छे",
+    "category": "style",
+    "title": "Subjective quality term: \"अच्छे\"",
+    "note": "\"अच्छे\" (good/nice) leaves visual criteria undefined.",
+    "question": "You mentioned \"अच्छे\"—can you share 2–3 reference examples to align on quality and style?",
+    "priority": 2
+  },
+  {
+    "term": "बढ़िया",
+    "category": "style",
+    "title": "Subjective quality term: \"बढ़िया\"",
+    "note": "\"बढ़िया\" (great/nice) has no concrete design benchmark.",
+    "question": "You mentioned \"बढ़िया\"—could you share 2–3 visual examples showing what feels right to you?",
+    "priority": 2
+  },
+  {
+    "term": "kammi",
+    "category": "budget",
+    "title": "Unspecified low budget/cap: \"kammi\"",
+    "note": "\"Kammi\" (low/less) indicates price sensitivity without stating an actual budget number.",
+    "question": "You mentioned \"kammi\"—what exact budget range have you allocated for this project?",
+    "priority": 1
+  },
+  {
+    "term": "kammiya",
+    "category": "budget",
+    "title": "Unspecified low budget/cap: \"kammiya\"",
+    "note": "\"Kammiya\" (low/lower) signals price sensitivity without a concrete budget.",
+    "question": "You mentioned \"kammiya\"—what exact budget range can we work within?",
+    "priority": 1
+  },
+  {
+    "term": "குறைவு",
+    "category": "budget",
+    "title": "Unspecified low budget/cap: \"குறைவு\"",
+    "note": "\"குறைவு\" (low) does not give a concrete budget range for quoting.",
+    "question": "You mentioned \"குறைவு\"—what exact budget range are you planning for this work?",
+    "priority": 1
+  },
+  {
+    "term": "குறைவா",
+    "category": "budget",
+    "title": "Unspecified low budget/cap: \"குறைவா\"",
+    "note": "\"குறைவா\" (low) indicates a tight budget without specifying an amount.",
+    "question": "You mentioned \"குறைவா\"—what exact budget range should I tailor the scope to?",
+    "priority": 1
+  },
+  {
+    "term": "குறைவான",
+    "category": "budget",
+    "title": "Unspecified low budget/cap: \"குறைவான\"",
+    "note": "\"குறைவான\" (low) does not state an exact dollar or rupee budget.",
+    "question": "You mentioned \"குறைவான\"—what exact budget range are you working with?",
+    "priority": 1
+  },
+  {
+    "term": "கம்மி",
+    "category": "budget",
+    "title": "Unspecified low budget/cap: \"கம்மி\"",
+    "note": "\"கம்மி\" (low) indicates budget sensitivity without an actual amount.",
+    "question": "You mentioned \"கம்மி\"—what exact budget range should we plan for?",
+    "priority": 1
+  },
+  {
+    "term": "kam",
+    "category": "budget",
+    "title": "Unspecified low budget/amount: \"kam\"",
+    "note": "\"Kam\" (low/less) does not specify an actual budget cap or count.",
+    "question": "You mentioned \"kam\"—what exact budget range or limit are you working with?",
+    "priority": 1
+  },
+  {
+    "term": "kum",
+    "category": "budget",
+    "title": "Unspecified low budget/amount: \"kum\"",
+    "note": "\"Kum\" (low/less) does not specify an actual budget cap or count.",
+    "question": "You mentioned \"kam\"—what exact budget range or limit are you working with?",
+    "priority": 1
+  },
+  {
+    "term": "कम",
+    "category": "budget",
+    "title": "Unspecified low budget/amount: \"कम\"",
+    "note": "\"कम\" (low/less) does not state an actual budget range or limit.",
+    "question": "You mentioned \"कम\"—what exact budget range have you set aside for this project?",
+    "priority": 1
+  },
+  {
+    "term": "sasta",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"sasta\"",
+    "note": "\"Sasta\" (cheap) signals price sensitivity without stating an actual budget range.",
+    "question": "You mentioned \"sasta\"—what exact budget range do you have in mind so I can suggest a realistic scope?",
+    "priority": 1
+  },
+  {
+    "term": "sasti",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"sasti\"",
+    "note": "\"Sasti\" (cheap) signals price sensitivity without stating a budget figure.",
+    "question": "You mentioned \"sasti\"—what exact budget range works for you?",
+    "priority": 1
+  },
+  {
+    "term": "saste",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"saste\"",
+    "note": "\"Saste\" (cheap) signals price sensitivity without stating a budget figure.",
+    "question": "You mentioned \"sasta\"—what exact budget range do you have in mind so I can suggest a realistic scope?",
+    "priority": 1
+  },
+  {
+    "term": "bada",
+    "category": "scope",
+    "title": "Unquantified scale: \"bada\"",
+    "note": "\"Bada\" (big/large) leaves page count, feature count, and scope limits undefined.",
+    "question": "You mentioned \"bada\"—what exact pages, features, or scale should we plan for?",
+    "priority": 2
+  },
+  {
+    "term": "badi",
+    "category": "scope",
+    "title": "Unquantified scale: \"badi\"",
+    "note": "\"Badi\" (big/large) leaves page count, feature count, and scope limits undefined.",
+    "question": "You mentioned \"bada\"—what exact pages, features, or scale should we plan for?",
+    "priority": 2
+  },
+  {
+    "term": "bade",
+    "category": "scope",
+    "title": "Unquantified scale: \"bade\"",
+    "note": "\"Bade\" (big/large) leaves deliverable count and scope limits undefined.",
+    "question": "You mentioned \"bada\"—what exact pages, features, or scale should we plan for?",
+    "priority": 2,
+    "requireLanguage": "hi"
+  },
+  {
+    "term": "chhota",
+    "category": "scope",
+    "title": "Unbounded small scope: \"chhota\"",
+    "note": "\"Chhota\" (small) hides assumptions about pages, features, and limits.",
+    "question": "You mentioned \"chhota\"—which exact pages, features, or deliverables should be included?",
+    "priority": 1
+  },
+  {
+    "term": "chhoti",
+    "category": "scope",
+    "title": "Unbounded small scope: \"chhoti\"",
+    "note": "\"Chhoti\" (small) hides assumptions about pages, features, and limits.",
+    "question": "You mentioned \"chhota\"—which exact pages, features, or deliverables should be included?",
+    "priority": 1
+  },
+  {
+    "term": "chhote",
+    "category": "scope",
+    "title": "Unbounded small scope: \"chhote\"",
+    "note": "\"Chhote\" (small) hides assumptions about deliverable count and scope boundaries.",
+    "question": "You mentioned \"chhota\"—which exact pages, features, or deliverables should be included?",
+    "priority": 1
+  },
+  {
+    "term": "सस्ता",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"सस्ता\"",
+    "note": "\"सस्ता\" (cheap) signals price sensitivity without stating an actual budget range.",
+    "question": "You mentioned \"सस्ता\"—what exact budget range are you working with?",
+    "priority": 1
+  },
+  {
+    "term": "सस्ती",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"सस्ती\"",
+    "note": "\"सस्ती\" (cheap) gives no concrete budget figure.",
+    "question": "You mentioned \"सस्ती\"—what exact budget range should we aim for?",
+    "priority": 1
+  },
+  {
+    "term": "सस्ते",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"सस्ते\"",
+    "note": "\"सस्ते\" (cheap) gives no concrete budget figure.",
+    "question": "You mentioned \"सस्ते\"—what exact budget range are you targeting?",
+    "priority": 1
+  },
+  {
+    "term": "மலிவு",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"மலிவு\"",
+    "note": "\"மலிவு\" (cheap/low-cost) is relative and cannot be priced without a real budget range.",
+    "question": "You mentioned \"மலிவு\"—what exact budget range works for your project?",
+    "priority": 1
+  },
+  {
+    "term": "மலிவான",
+    "category": "budget",
+    "title": "Unspecified budget cap: \"மலிவான\"",
+    "note": "\"மலிவான\" (cheap) lacks an exact budget figure.",
+    "question": "You mentioned \"மலிவான\"—what exact budget range do you have allocated?",
+    "priority": 1
+  },
+  {
+    "term": "சிம்பிள்",
+    "category": "scope",
+    "title": "Unbounded scope: \"சிம்பிள்\"",
+    "note": "\"சிம்பிள்\" (simple) hides assumptions about pages, features, and integrations.",
+    "question": "You mentioned \"சிம்பிள்\"—which exact pages or features must be included in the initial scope?",
+    "priority": 1
+  },
+  {
+    "term": "சிம்பிளா",
+    "category": "scope",
+    "title": "Unbounded scope: \"சிம்பிளா\"",
+    "note": "\"சிம்பிளா\" (simple) does not specify which features are included or excluded.",
+    "question": "You mentioned \"சிம்பிளா\"—what exact deliverables belong in v1?",
+    "priority": 1
+  },
+  {
+    "term": "सिंपल",
+    "category": "scope",
+    "title": "Unbounded scope: \"सिंपल\"",
+    "note": "\"सिंपल\" (simple) hides assumptions about features and page count.",
+    "question": "You mentioned \"सिंपल\"—which exact pages and features should be included?",
+    "priority": 1
+  },
+  {
+    "term": "சில",
+    "category": "scope",
+    "title": "Unquantified volume: \"சில\"",
+    "note": "\"சில\" (a few/some) gives no exact count for estimation.",
+    "question": "You mentioned \"சில\"—what exact number of items or pages does that mean?",
+    "priority": 1
+  },
+  {
+    "term": "பல",
+    "category": "scope",
+    "title": "Unquantified volume: \"பல\"",
+    "note": "\"பல\" (many/several) has no exact count or upper limit.",
+    "question": "You mentioned \"பல\"—roughly how many exact items or pages do you need?",
+    "priority": 1
+  },
+  {
+    "term": "कुछ",
+    "category": "scope",
+    "title": "Unquantified volume: \"कुछ\"",
+    "note": "\"कुछ\" (some/a few) leaves item or page count ambiguous.",
+    "question": "You mentioned \"कुछ\"—how many exact items or pages do you mean?",
+    "priority": 1
+  },
+  {
+    "term": "कई",
+    "category": "scope",
+    "title": "Unquantified volume: \"कई\"",
+    "note": "\"कई\" (several/many) has no exact count for estimating effort.",
+    "question": "You mentioned \"कई\"—what exact number of items or pages do you need?",
+    "priority": 1
   }
 ]

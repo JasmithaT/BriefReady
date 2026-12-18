@@ -20,8 +20,39 @@ function stripOuterQuotes(value: string): string {
   return trimmed;
 }
 
-function hasMeaningfulContent(text: string): boolean {
-  return /[a-zA-Z0-9$£€¥₹]/.test(text) && text.trim().length >= 2;
+export function hasMeaningfulContent(text: string): boolean {
+  return /[\p{L}\p{N}$£€¥₹]/u.test(text) && text.trim().length >= 2;
+}
+
+function safeLowerChar(ch: string): string {
+  const lower = ch.toLowerCase();
+  return lower.length === 1 ? lower : ch;
+}
+
+function normalizeWhitespacePreservingOffsets(text: string): {
+  norm: string;
+  indexMap: number[];
+} {
+  const normalizedChars: string[] = [];
+  const indexMap: number[] = [];
+  let prevWasSpace = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (/\s/.test(ch)) {
+      if (!prevWasSpace && normalizedChars.length > 0) {
+        normalizedChars.push(" ");
+        indexMap.push(i);
+        prevWasSpace = true;
+      }
+    } else {
+      normalizedChars.push(safeLowerChar(ch));
+      indexMap.push(i);
+      prevWasSpace = false;
+    }
+  }
+
+  return { norm: normalizedChars.join(""), indexMap };
 }
 
 /**
@@ -53,40 +84,30 @@ export function verifyQuoteAgainstText(
       };
     }
 
-    // 2. Case-insensitive exact-length match, returning original casing from sourceText
+    // 2. Case-insensitive exact-length match, only when toLowerCase preserves string lengths
     const lowerSource = sourceText.toLowerCase();
     const lowerCandidate = candidate.toLowerCase();
-    const ciIdx = lowerSource.indexOf(lowerCandidate);
-    if (ciIdx !== -1) {
-      return {
-        quote: sourceText.slice(ciIdx, ciIdx + candidate.length),
-        start: ciIdx,
-        end: ciIdx + candidate.length,
-      };
-    }
-
-    // 3. Whitespace-normalized contiguous match mapped back to original offsets
-    const normalizedChars: string[] = [];
-    const indexMap: number[] = [];
-    let prevWasSpace = false;
-
-    for (let i = 0; i < sourceText.length; i++) {
-      const ch = sourceText[i];
-      if (/\s/.test(ch)) {
-        if (!prevWasSpace && normalizedChars.length > 0) {
-          normalizedChars.push(" ");
-          indexMap.push(i);
-          prevWasSpace = true;
-        }
-      } else {
-        normalizedChars.push(ch.toLowerCase());
-        indexMap.push(i);
-        prevWasSpace = false;
+    if (
+      lowerSource.length === sourceText.length &&
+      lowerCandidate.length === candidate.length
+    ) {
+      const ciIdx = lowerSource.indexOf(lowerCandidate);
+      if (ciIdx !== -1) {
+        return {
+          quote: sourceText.slice(ciIdx, ciIdx + candidate.length),
+          start: ciIdx,
+          end: ciIdx + candidate.length,
+        };
       }
     }
 
-    const normSource = normalizedChars.join("");
-    const normCandidate = candidate.replace(/\s+/g, " ").trim().toLowerCase();
+    // 3. Whitespace-normalized contiguous match mapped 1:1 back to original offsets
+    const { norm: normSource, indexMap } =
+      normalizeWhitespacePreservingOffsets(sourceText);
+    const { norm: normCandidateRaw } = normalizeWhitespacePreservingOffsets(
+      candidate.trim()
+    );
+    const normCandidate = normCandidateRaw.trim();
     if (normCandidate.length >= 2) {
       const normIdx = normSource.indexOf(normCandidate);
       if (normIdx !== -1) {

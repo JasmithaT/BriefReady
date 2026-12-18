@@ -1,21 +1,66 @@
 import React from "react";
-import type { Item } from "../../../shared/schema.ts";
+import type { Conflict, Item } from "../../../shared/schema.ts";
 
 interface HighlightedEvidenceTextProps {
   text: string;
   items: Item[];
+  conflicts?: Conflict[];
   sourceFilter?: "initial" | "client-reply";
   selectedItemId: string | null;
   onSelectItem: (id: string) => void;
+  onSelectConflict?: (conflictId: string) => void;
+  lang?: string;
 }
 
-interface TextSegment {
+export interface TextSegment {
   text: string;
+  start: number;
+  end: number;
   item?: Item;
+  conflict?: Conflict;
 }
 
-function buildSegments(text: string, items: Item[]): TextSegment[] {
-  const positioned = items
+interface PlacedSpan {
+  start: number;
+  end: number;
+  item?: Item;
+  conflict?: Conflict;
+}
+
+export function buildSegments(
+  text: string,
+  items: Item[],
+  conflicts: Conflict[] = []
+): TextSegment[] {
+  const conflictSpans = conflicts
+    .flatMap((conflict) =>
+      conflict.quotes.map((q) => ({
+        start: q.start,
+        end: q.end,
+        conflict,
+      }))
+    )
+    .filter(
+      (span) =>
+        typeof span.start === "number" &&
+        typeof span.end === "number" &&
+        span.start >= 0 &&
+        span.end > span.start &&
+        span.end <= text.length
+    )
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const placed: PlacedSpan[] = [];
+  const overlapsPlaced = (start: number, end: number) =>
+    placed.some((p) => start < p.end && end > p.start);
+
+  for (const span of conflictSpans) {
+    if (!overlapsPlaced(span.start, span.end)) {
+      placed.push(span);
+    }
+  }
+
+  const itemSpans = items
     .filter(
       (item) =>
         (item.status === "confirmed" || item.status === "unclear") &&
@@ -27,25 +72,46 @@ function buildSegments(text: string, items: Item[]): TextSegment[] {
     )
     .sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || (b.end ?? 0) - (a.end ?? 0));
 
+  for (const item of itemSpans) {
+    const start = item.start ?? 0;
+    const end = item.end ?? 0;
+    if (!overlapsPlaced(start, end)) {
+      placed.push({ start, end, item });
+    }
+  }
+
+  placed.sort((a, b) => a.start - b.start);
+
   const segments: TextSegment[] = [];
   let cursor = 0;
 
-  for (const item of positioned) {
-    const start = item.start ?? 0;
-    const end = item.end ?? 0;
-    if (start < cursor) {
-      // Skip overlapping nested span so every character renders exactly once
+  for (const span of placed) {
+    if (span.start < cursor) {
       continue;
     }
-    if (start > cursor) {
-      segments.push({ text: text.slice(cursor, start) });
+    if (span.start > cursor) {
+      segments.push({
+        text: text.slice(cursor, span.start),
+        start: cursor,
+        end: span.start,
+      });
     }
-    segments.push({ text: text.slice(start, end), item });
-    cursor = end;
+    segments.push({
+      text: text.slice(span.start, span.end),
+      start: span.start,
+      end: span.end,
+      item: span.item,
+      conflict: span.conflict,
+    });
+    cursor = span.end;
   }
 
   if (cursor < text.length) {
-    segments.push({ text: text.slice(cursor) });
+    segments.push({
+      text: text.slice(cursor),
+      start: cursor,
+      end: text.length,
+    });
   }
 
   return segments;
@@ -54,9 +120,12 @@ function buildSegments(text: string, items: Item[]): TextSegment[] {
 export const HighlightedEvidenceText: React.FC<HighlightedEvidenceTextProps> = ({
   text,
   items,
+  conflicts = [],
   sourceFilter = "initial",
   selectedItemId,
   onSelectItem,
+  onSelectConflict,
+  lang,
 }) => {
   const scopedItems = items.filter((item) =>
     sourceFilter === "client-reply"
@@ -64,11 +133,32 @@ export const HighlightedEvidenceText: React.FC<HighlightedEvidenceTextProps> = (
       : item.source !== "client-reply"
   );
 
-  const segments = buildSegments(text, scopedItems);
+  const segments = buildSegments(
+    text,
+    scopedItems,
+    sourceFilter === "initial" ? conflicts : []
+  );
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-[14px] leading-relaxed text-slate-800 whitespace-pre-wrap break-words">
+    <div
+      lang={lang}
+      className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-[14px] leading-relaxed text-slate-800 whitespace-pre-wrap break-words"
+    >
       {segments.map((segment, index) => {
+        if (segment.conflict) {
+          return (
+            <button
+              key={`conflict-${segment.conflict.id}-${segment.start}`}
+              type="button"
+              onClick={() => onSelectConflict?.(segment.conflict!.id)}
+              title={`Conflicting statement: ${segment.conflict.title}`}
+              className="inline rounded px-1 py-0.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-blue-700 bg-orange-100/80 text-orange-950 underline decoration-orange-600/70 decoration-2 underline-offset-2 hover:bg-orange-200/80"
+            >
+              {segment.text}
+            </button>
+          );
+        }
+
         if (!segment.item) {
           return <React.Fragment key={index}>{segment.text}</React.Fragment>;
         }

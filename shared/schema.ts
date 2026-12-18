@@ -61,11 +61,42 @@ export const ItemSchema = z
 
 export type Item = z.infer<typeof ItemSchema>;
 
+export const ConflictKindSchema = z.enum([
+  "quantity",
+  "deadline",
+  "budget",
+  "scope",
+]);
+export type ConflictKind = z.infer<typeof ConflictKindSchema>;
+
+export const ConflictQuoteSchema = z.object({
+  quote: z.string().min(1),
+  start: z.number().int().min(0),
+  end: z.number().int().min(0),
+});
+export type ConflictQuote = z.infer<typeof ConflictQuoteSchema>;
+
+export const ConflictSchema = z.object({
+  id: z.string().min(1),
+  kind: ConflictKindSchema,
+  title: z.string().min(1).max(200),
+  quotes: z.tuple([ConflictQuoteSchema, ConflictQuoteSchema]),
+  question: z.string().min(1).max(400),
+  priority: z.literal(1),
+  source: z.literal("rules"),
+});
+export type Conflict = z.infer<typeof ConflictSchema>;
+
+export const DetectedLanguageSchema = z.enum(["en", "ta", "hi", "mixed"]);
+export type DetectedLanguage = z.infer<typeof DetectedLanguageSchema>;
+
 export const AnalysisSchema = z.object({
   projectType: ProjectTypeSchema,
   items: z.array(ItemSchema),
   rejectedCount: z.number().int().min(0),
   aiUsed: z.boolean(),
+  conflicts: z.array(ConflictSchema).optional().default([]),
+  language: DetectedLanguageSchema.optional().default("en"),
 });
 export type Analysis = z.infer<typeof AnalysisSchema>;
 

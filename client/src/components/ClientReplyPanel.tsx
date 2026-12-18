@@ -10,7 +10,8 @@ interface ClientReplyPanelProps {
   items: Item[];
   selectedItemId: string | null;
   onSelectItem: (id: string) => void;
-  onSubmitReply: (replyText: string) => Promise<void>;
+  onSubmitReply: (replyText: string) => Promise<boolean>;
+  lang?: string;
 }
 
 export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
@@ -21,14 +22,17 @@ export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
   selectedItemId,
   onSelectItem,
   onSubmitReply,
+  lang,
 }) => {
   const [replyText, setReplyText] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (replyText.trim().length < 2) return;
-    await onSubmitReply(replyText.trim());
-    setReplyText("");
+    if (isUpdating || replyText.trim().length < 2) return;
+    const ok = await onSubmitReply(replyText.trim());
+    if (ok) {
+      setReplyText("");
+    }
   };
 
   const replyConfirmedItems = items.filter(
@@ -62,19 +66,20 @@ export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
           onChange={(e) => setReplyText(e.target.value)}
           rows={4}
           maxLength={4000}
+          lang={lang}
           placeholder='e.g. "We need 5 pages: Home, Services, Team, Blog, Contact. Budget is $3,500 and we want to launch by June 15. I will provide copy and photos."'
           className="w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
         />
 
         {error && (
-          <p className="text-xs font-medium text-red-700" role="alert">
+          <p className="text-xs font-medium text-red-700" aria-live="polite" role="alert">
             {error}
           </p>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-slate-400 tabular-nums">
-            {replyText.length} / 4000 chars
+          <span className="text-xs text-slate-400 tabular-nums" aria-live="polite">
+            {isUpdating ? "Updating brief..." : `${replyText.length} / 4000 chars`}
           </span>
           <button
             type="submit"
@@ -109,6 +114,7 @@ export const ClientReplyPanel: React.FC<ClientReplyPanelProps> = ({
             sourceFilter="client-reply"
             selectedItemId={selectedItemId}
             onSelectItem={onSelectItem}
+            lang={lang}
           />
 
           {(replyConfirmedItems.length > 0 || replyUnclearItems.length > 0) && (

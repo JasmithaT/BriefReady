@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  detectLanguage,
+  normalizeIndicDigits,
+  WB_END,
+  WB_START,
+} from "../shared/language.ts";
 import type {
   Item,
   ItemCategory,
@@ -17,6 +23,7 @@ interface VagueTermRule {
   note: string;
   question: string;
   priority: Priority;
+  requireLanguage?: "hi" | "ta";
 }
 
 interface ChecklistRule {
@@ -85,6 +92,10 @@ const PROJECT_TYPE_KEYWORDS: Record<Exclude<ProjectType, "other">, string[]> = {
     "pages",
     "sitemap",
     "portfolio site",
+    "வெப்சைட்",
+    "இணையதளம்",
+    "வலைத்தளம்",
+    "वेबसाइट",
   ],
   app: [
     "mobile app",
@@ -105,6 +116,10 @@ const PROJECT_TYPE_KEYWORDS: Record<Exclude<ProjectType, "other">, string[]> = {
     "push notifications",
     "onboarding",
     "app",
+    "மொபைல் ஆப்",
+    "ஆப்",
+    "मोबाइल ऐप",
+    "ऐप",
   ],
   design: [
     "logo",
@@ -123,6 +138,13 @@ const PROJECT_TYPE_KEYWORDS: Record<Exclude<ProjectType, "other">, string[]> = {
     "illustration",
     "pitch deck",
     "banner",
+    "லோகோ",
+    "போஸ்டர்",
+    "பேனர்",
+    "लोगो",
+    "पोस्टर",
+    "बैनर",
+    "डिज़ाइन",
   ],
   content: [
     "blog post",
@@ -140,6 +162,11 @@ const PROJECT_TYPE_KEYWORDS: Record<Exclude<ProjectType, "other">, string[]> = {
     "words",
     "seo copy",
     "script",
+    "கட்டுரை",
+    "வலைப்பதிவு",
+    "ब्लॉग",
+    "लेख",
+    "कंटेंट",
   ],
   video: [
     "video",
@@ -160,6 +187,10 @@ const PROJECT_TYPE_KEYWORDS: Record<Exclude<ProjectType, "other">, string[]> = {
     "16:9",
     "9:16",
     "b-roll",
+    "வீடியோ",
+    "ரீல்ஸ்",
+    "वीडियो",
+    "रील्स",
   ],
 };
 
@@ -283,7 +314,10 @@ export function detectProjectType(text: string): ProjectType {
     [Exclude<ProjectType, "other">, string[]]
   >) {
     for (const kw of keywords) {
-      const pattern = new RegExp(`\\b${escapeRegex(kw)}\\b`, "gi");
+      const pattern = new RegExp(
+        `${WB_START}${escapeRegex(kw)}${WB_END}`,
+        "giu"
+      );
       let match: RegExpExecArray | null;
       while ((match = pattern.exec(text)) !== null) {
         const role = classifyMentionContext(
@@ -318,10 +352,72 @@ export function detectProjectType(text: string): ProjectType {
   return bestScore > 0 ? bestType : "other";
 }
 
+const QTY_NUMBER_WORDS = [
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+] as const;
+
+const QTY_NUM_SOURCE = `(?:\\d+|(?:${QTY_NUMBER_WORDS.join("|")}))`;
+
+const COUNTED_NOUN_SOURCE =
+  "(?:pages?|screens?|logos?(?:\\s+options?)?|blog\\s+posts?|posts?|articles?|emails?|videos?|reels?|design\\s+concepts?|concepts?|revisions?|rounds?\\s+of\\s+(?:edits|revisions)|பக்க(?:ம்|ங்கள்)?|பக்க|திரை(?:கள்)?|லோகோ(?:க்கள்)?|லோகோ|பதிவு(?:கள்)?|வீடியோ(?:க்கள்)?|வீடியோ|திருத்த(?:ம்|ங்கள்)|पेज(?:ों)?|पन्नों|पन्ने|पन्ना|स्क्रीन|लोगो|पोस्ट|वीडियो|रिवीज़न|रिवीजन)";
+
+const RANGE_OR_BOUND_QUANTITY_REGEX = new RegExp(
+  [
+    `(?:(?:around|about|approx(?:imately)?\\.?|roughly|maybe|சுமார்|लगभग|करीब)\\s+)?(?:between|இடையே)\\s+${QTY_NUM_SOURCE}\\s+(?:and|மற்றும்)\\s+${QTY_NUM_SOURCE}(?:\\s+|-)${COUNTED_NOUN_SOURCE}`,
+    `(?:(?:around|about|approx(?:imately)?\\.?|roughly|maybe|சுமார்|लगभग|करीब)\\s+)?${QTY_NUM_SOURCE}(?:\\s*[-–—]\\s*|\\s+(?:to|or|முதல்|அல்லது|से|या)\\s+)${QTY_NUM_SOURCE}(?:\\s+|-)${COUNTED_NOUN_SOURCE}`,
+    `(?:up\\s+to|at\\s+most|at\\s+least|minimum(?:\\s+of)?|maximum(?:\\s+of)?|min\\.?|max\\.?|around|about|approx(?:imately)?\\.?|roughly|maybe|nearly|almost|சுமார்|குறைந்தது|அதிகபட்சம்|लगभग|करीब|कम\\s+से\\s+कम|ज़्यादा\\s+से\\s+ज़्यादा|ज्यादा\\s+से\\s+ज्यादा)\\s+${QTY_NUM_SOURCE}(?:\\+)?(?:\\s+|-)${COUNTED_NOUN_SOURCE}`,
+    `(?:\\d+\\s*\\+|${QTY_NUM_SOURCE}\\s+(?:or\\s+(?:more|fewer|less)|அல்லது\\s+அதிகம்|या\\s+(?:अधिक|ज़्यादा|ज्यादा|कम)))(?:\\s+|-)${COUNTED_NOUN_SOURCE}`,
+  ]
+    .map((branch) => `${WB_START}${branch}${WB_END}`)
+    .join("|"),
+  "giu"
+);
+
+export function findQuantityRangeOrBoundMatches(
+  text: string
+): Array<{ start: number; end: number; quote: string }> {
+  const normalized = normalizeIndicDigits(text);
+  const regex = new RegExp(
+    RANGE_OR_BOUND_QUANTITY_REGEX.source,
+    RANGE_OR_BOUND_QUANTITY_REGEX.flags
+  );
+  const matches: Array<{ start: number; end: number; quote: string }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(normalized)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (start > 0 && /[$£€₹.]/.test(text[start - 1])) {
+      continue;
+    }
+    matches.push({ start, end, quote: text.slice(start, end) });
+  }
+  return matches;
+}
+
 export function extractUnclearFromRules(
   text: string,
   source: ItemSource = "rules"
 ): CandidateItem[] {
+  const normalizedText = normalizeIndicDigits(text);
   const sortedRules = [...vagueTerms].sort(
     (a, b) => b.term.length - a.term.length
   );
@@ -331,11 +427,13 @@ export function extractUnclearFromRules(
   let counter = 1;
 
   // 1. Tentative timelines (must be preserved and asked for confirmation, not treated as unknown)
-  const tentativeTimelineRegex =
-    /\b(?:(?:tentative(?:ly)?|aiming(?:\s+for)?|hoping(?:\s+to\s+launch|\s+to\s+finish|\s+for|\s+to)?|ideally(?:\s+by|\s+around)?|target(?:ing)?(?:\s+for|\s+around)?|roughly|approx(?:imately)?|around|maybe(?:\s+around|\s+by)?|possibly(?:\s+by)?|probably(?:\s+by)?|sometime\s+(?:in|around))\s+(?:(?:late|early|mid)[-\s]+)?(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?(?:,?\s+\d{4})?|Q[1-4](?:\s+\d{4})?|next\s+(?:week|month|quarter)|\d{1,2}\s*[-–to]+\s*\d{1,2}\s+(?:days?|weeks?|months?)|\d+\s+(?:days?|weeks?|months?)|(?:the\s+)?end\s+of\s+(?:the\s+|this\s+|next\s+)?(?:week|month)|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))|\b(?:late|early|mid)[-\s]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?)\b/gi;
+  const tentativeTimelineRegex = new RegExp(
+    `${WB_START}(?:(?:tentative(?:ly)?|aiming(?:\\s+for)?|hoping(?:\\s+to\\s+launch|\\s+to\\s+finish|\\s+for|\\s+to)?|ideally(?:\\s+by|\\s+around)?|target(?:ing)?(?:\\s+for|\\s+around)?|roughly|approx(?:imately)?|around|maybe(?:\\s+around|\\s+by)?|possibly(?:\\s+by)?|probably(?:\\s+by)?|sometime\\s+(?:in|around))\\s+(?:(?:late|early|mid)[-\\s]+)?(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\\s+\\d{1,2}(?:st|nd|rd|th)?)?(?:,?\\s+\\d{4})?|Q[1-4](?:\\s+\\d{4})?|next\\s+(?:week|month|quarter)|\\d{1,2}\\s*[-–to]+\\s*\\d{1,2}\\s+(?:days?|weeks?|months?)|\\d+\\s+(?:days?|weeks?|months?)|(?:the\\s+)?end\\s+of\\s+(?:the\\s+|this\\s+|next\\s+)?(?:week|month)|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))|(?:late|early|mid)[-\\s]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\\s+\\d{4})?)${WB_END}`,
+    "giu"
+  );
 
   let tentMatch: RegExpExecArray | null;
-  while ((tentMatch = tentativeTimelineRegex.exec(text)) !== null) {
+  while ((tentMatch = tentativeTimelineRegex.exec(normalizedText)) !== null) {
     const start = tentMatch.index;
     const end = start + tentMatch[0].length;
     const quote = text.slice(start, end).trim();
@@ -359,8 +457,42 @@ export function extractUnclearFromRules(
     });
   }
 
+  // 2. Quantities stated as a range, bound, or estimate (never mark one end as confirmed)
+  for (const qtyMatch of findQuantityRangeOrBoundMatches(text)) {
+    const { start, end, quote } = qtyMatch;
+    const overlaps = occupiedRanges.some(
+      (r) => !(end <= r.start || start >= r.end)
+    );
+    if (overlaps) continue;
+
+    occupiedRanges.push({ start, end });
+    results.push({
+      id: makeId("unclear-quantity-range", counter++),
+      status: "unclear",
+      category: "scope",
+      title: `Quantity given as a range or estimate: ${quote}`,
+      quote,
+      note: "Client gave a range or estimate, not an exact number.",
+      question: `You mentioned ${quote}. Which exact number should I plan and quote for?`,
+      priority: 1,
+      source,
+    });
+  }
+
+  const detectedLanguage = detectLanguage(text);
+
   for (const rule of sortedRules) {
-    const pattern = new RegExp(`\\b${escapeRegex(rule.term)}\\b`, "gi");
+    if (
+      rule.requireLanguage &&
+      detectedLanguage !== rule.requireLanguage &&
+      detectedLanguage !== "mixed"
+    ) {
+      continue;
+    }
+    const pattern = new RegExp(
+      `${WB_START}${escapeRegex(rule.term)}${WB_END}`,
+      "giu"
+    );
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(text)) !== null) {
       const start = match.index;
@@ -485,14 +617,17 @@ interface PatternSpec {
   category: ItemCategory;
   buildTitle: (matchText: string, role: MentionRole) => string;
   useContextClassifier?: boolean;
+  isQuantityRule?: boolean;
   note?: string;
 }
 
 const CONFIRMED_PATTERNS: PatternSpec[] = [
   // Concrete Budgets & Money
   {
-    regex:
-      /(?:budget(?:\s+is|\s+of)?\s*)?(?:[$£€]\s?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?(?:\s?[kK])?(?:\s*[-–to]+\s*[$£€]?\s?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?(?:\s?[kK])?)?|\b\d{1,3}(?:,\d{3})*(?:\s?[kK])?\s?(?:USD|EUR|GBP|CAD|AUD)\b)/gi,
+    regex: new RegExp(
+      `(?:budget(?:\\s+is|\\s+of)?\\s*)?(?:(?:[$£€₹]|Rs\\.?|ரூ\\.?)\\s?\\d{1,3}(?:,\\d{2,3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?(?:\\s*[-–to]+\\s*(?:[$£€₹]|Rs\\.?|ரூ\\.?)?\\s?\\d{1,3}(?:,\\d{2,3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?)?|${WB_START}\\d{1,3}(?:,\\d{2,3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?\\s?(?:USD|EUR|GBP|CAD|AUD|INR|Rs\\.?|rupees?|रुपये|ரூபாய்|ரூ)${WB_END})`,
+      "giu"
+    ),
     category: "budget",
     buildTitle: (m) => `Stated budget: ${m.trim()}`,
   },
@@ -504,20 +639,28 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
     buildTitle: (m) => `Target date: ${m.trim()}`,
   },
   {
-    regex: /\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b/gi,
+    regex: new RegExp(
+      `(?:${WB_START}(?:in|within)\\s+\\d+\\s+(?:days?|weeks?|months?)${WB_END}|${WB_START}\\d+\\s+(?:நாள்|நாட்கள்|வாரம்|வாரங்கள்|மாதம்|மாதங்கள்)(?:\\s*(?:உள்|முன்))?${WB_END}|${WB_START}\\d+\\s+(?:दिन|दिनों|सप्ताह|हफ्ते|महीने)\\s*(?:में|तक|के\\s+अंदर)${WB_END})`,
+      "giu"
+    ),
     category: "date",
     buildTitle: (m) => `Requested timeframe: ${m.trim()}`,
   },
   // Explicit Deliverables & Quantities
   {
-    regex:
-      /\b(?:\d+-page|\d+\s+(?:pages?|screens?|blog\s+posts?|posts?|articles?|emails?|videos?|reels?|concepts?|design\s+concepts?|revisions?|rounds?\s+of\s+(?:edits|revisions)))\b/gi,
+    regex: new RegExp(
+      `${WB_START}(?:\\d+-page|${QTY_NUM_SOURCE}\\s+${COUNTED_NOUN_SOURCE})${WB_END}`,
+      "giu"
+    ),
     category: "scope",
+    isQuantityRule: true,
     buildTitle: (m) => `Explicit quantity: ${m.trim()}`,
   },
   {
-    regex:
-      /\b(?:website|web\s+site)\b|\b(?:(?:a|an|the|new)\s+)?(?:\d+-page\s+)?(?:landing\s+page|homepage|mobile\s+app|iOS\s+app|Android\s+app|web\s+app|e-?commerce\s+store|Shopify\s+store|WordPress\s+site|Webflow\s+site|logo|brand\s+guidelines|brand\s+identity|pitch\s+deck|promo\s+video|explainer\s+video|YouTube\s+video|flyer|brochure)\b/gi,
+    regex: new RegExp(
+      `${WB_START}(?:website|web\\s+site|வெப்சைட்|இணையதளம்|வலைத்தளம்|वेबसाइट)${WB_END}|${WB_START}(?:(?:a|an|the|new)\\s+)?(?:(?<!\\d[-–—])\\d+-page\\s+)?(?:landing\\s+page|homepage|mobile\\s+app|iOS\\s+app|Android\\s+app|web\\s+app|e-?commerce\\s+store|Shopify\\s+store|WordPress\\s+site|Webflow\\s+site|logo|brand\\s+guidelines|brand\\s+identity|pitch\\s+deck|promo\\s+video|explainer\\s+video|YouTube\\s+video|flyer|brochure|மொபைல்\\s+ஆப்|லோகோ|வீடியோ|मोबाइल\\s+ऐप|लोगो|वीडियो)${WB_END}`,
+      "giu"
+    ),
     category: "deliverable",
     useContextClassifier: true,
     buildTitle: (m, role) =>
@@ -578,19 +721,28 @@ export function extractConfirmedFromRules(
   text: string,
   source: ItemSource = "rules"
 ): CandidateItem[] {
+  const normalizedText = normalizeIndicDigits(text);
   const results: CandidateItem[] = [];
   const seenQuotes = new Set<string>();
+  const rangeOrBoundQuantitySpans = findQuantityRangeOrBoundMatches(text);
   let counter = 1;
 
   for (const spec of CONFIRMED_PATTERNS) {
     const regex = new RegExp(spec.regex.source, spec.regex.flags);
     let match: RegExpExecArray | null;
-    while ((match = regex.exec(text)) !== null) {
-      const rawQuote = match[0].trim();
-      if (rawQuote.length < 2) continue;
-
+    while ((match = regex.exec(normalizedText)) !== null) {
       const start = match.index;
       const end = start + match[0].length;
+      const rawQuote = text.slice(start, end).trim();
+      if (rawQuote.length < 2) continue;
+
+      // Guard: never mark one end of a quantity range/bound/estimate as an explicit confirmed quantity
+      if (
+        spec.isQuantityRule &&
+        rangeOrBoundQuantitySpans.some((r) => start < r.end && end > r.start)
+      ) {
+        continue;
+      }
 
       // Guard: never mark a hedged/tentative date ("ideally by Nov 15", "tentatively in 3 weeks") as confirmed
       if (spec.category === "date") {
@@ -788,11 +940,11 @@ export function buildMissingChecklistItems(
   unclearItems: Item[] = []
 ): CandidateItem[] {
   const checklist = checklistsByType[projectType] ?? checklistsByType.other;
-  const lowerText = combinedText.toLowerCase();
+  const lowerText = normalizeIndicDigits(combinedText).toLowerCase();
   const confirmedCategories = new Set(confirmedItems.map((i) => i.category));
-  const confirmedQuotesLower = confirmedItems
-    .map((i) => `${i.title} ${i.quote ?? ""}`.toLowerCase())
-    .join(" ");
+  const confirmedQuotesLower = normalizeIndicDigits(
+    confirmedItems.map((i) => `${i.title} ${i.quote ?? ""}`).join(" ")
+  ).toLowerCase();
 
   const hasTentativeTimeline = unclearItems.some(
     (i) =>
@@ -810,7 +962,10 @@ export function buildMissingChecklistItems(
     );
 
     const settledByKeyword = rule.settledKeywords.some((kw) => {
-      const pattern = new RegExp(`\\b${escapeRegex(kw)}\\b`, "i");
+      const pattern = new RegExp(
+        `${WB_START}${escapeRegex(kw)}${WB_END}`,
+        "iu"
+      );
       return pattern.test(lowerText) || pattern.test(confirmedQuotesLower);
     });
 
@@ -820,7 +975,10 @@ export function buildMissingChecklistItems(
       isSettled = true;
     }
     if (projectType === "website" && rule.key === "pages") {
-      const hasExplicitCount = /\b\d+[-\s]?pages?\b/i.test(lowerText);
+      const hasExplicitCount = new RegExp(
+        `${WB_START}\\d+[-\\s]?(?:pages?|பக்க(?:ம்|ங்கள்)?|பக்க|पेज(?:ों)?|पन्नों|पन्ने|पन्ना)${WB_END}`,
+        "iu"
+      ).test(lowerText);
       const hasLandingPage = /\b(?:landing\s+page|one-?pager|single\s+page)\b/i.test(
         lowerText
       );
@@ -839,15 +997,17 @@ export function buildMissingChecklistItems(
     }
 
     if (projectType === "content" && rule.key === "quantity") {
-      isSettled = /\b\d+\s+(?:articles?|blog\s+posts?|posts?|emails?|pages?|pieces?|descriptions?)\b/i.test(
-        lowerText
-      );
+      isSettled = new RegExp(
+        `${WB_START}\\d+\\s+(?:articles?|blog\\s+posts?|posts?|emails?|pages?|pieces?|descriptions?|கட்டுரை(?:கள்)?|பதிவு(?:கள்)?|लेख|ब्लॉग|पोस्ट)${WB_END}`,
+        "iu"
+      ).test(lowerText);
     }
 
     if (projectType === "video" && rule.key === "length") {
-      isSettled = /\b\d+\s*(?:s|sec|seconds?|m|min|minutes?)\b/i.test(
-        lowerText
-      );
+      isSettled = new RegExp(
+        `${WB_START}\\d+\\s*(?:s|sec|seconds?|m|min|minutes?|வினாடி(?:கள்)?|நிமிடம்|நிமிடங்கள்|सेकंड|मिनट)${WB_END}`,
+        "iu"
+      ).test(lowerText);
     }
 
     if (!isSettled) {
