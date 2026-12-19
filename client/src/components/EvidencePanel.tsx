@@ -25,7 +25,66 @@ interface EvidencePanelProps {
   lang?: string;
 }
 
-type FilterMode = "all" | ItemStatus;
+export type FilterMode = "all" | ItemStatus | "in-conflict";
+
+export interface EvidenceCounts {
+  all: number;
+  confirmed: number;
+  unclear: number;
+  missing: number;
+  inConflict: number;
+}
+
+export function countEvidenceItems(
+  items: Item[],
+  conflicts?: Conflict[]
+): EvidenceCounts {
+  let confirmed = 0;
+  let unclear = 0;
+  let missing = 0;
+  let inConflict = 0;
+
+  for (const item of items) {
+    if (item.status === "confirmed") {
+      if (isItemInConflict(item, conflicts)) {
+        inConflict += 1;
+      } else {
+        confirmed += 1;
+      }
+    } else if (item.status === "unclear") {
+      unclear += 1;
+    } else {
+      missing += 1;
+    }
+  }
+
+  return {
+    all: items.length,
+    confirmed,
+    unclear,
+    missing,
+    inConflict,
+  };
+}
+
+export function filterEvidenceItems(
+  items: Item[],
+  filter: FilterMode,
+  conflicts?: Conflict[]
+): Item[] {
+  if (filter === "all") return items;
+  if (filter === "in-conflict") {
+    return items.filter(
+      (i) => i.status === "confirmed" && isItemInConflict(i, conflicts)
+    );
+  }
+  if (filter === "confirmed") {
+    return items.filter(
+      (i) => i.status === "confirmed" && !isItemInConflict(i, conflicts)
+    );
+  }
+  return items.filter((i) => i.status === filter);
+}
 
 const STATUS_META: Record<
   ItemStatus,
@@ -64,15 +123,11 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
   const [draftQuestion, setDraftQuestion] = useState("");
   const [draftPriority, setDraftPriority] = useState<Priority>(2);
 
-  const counts = {
-    all: items.length,
-    confirmed: items.filter((i) => i.status === "confirmed").length,
-    unclear: items.filter((i) => i.status === "unclear").length,
-    missing: items.filter((i) => i.status === "missing").length,
-  };
+  const counts = countEvidenceItems(items, conflicts);
+  const activeFilter: FilterMode =
+    filter === "in-conflict" && counts.inConflict === 0 ? "all" : filter;
 
-  const visibleItems =
-    filter === "all" ? items : items.filter((i) => i.status === filter);
+  const visibleItems = filterEvidenceItems(items, activeFilter, conflicts);
 
   const startEdit = (item: Item) => {
     setEditingId(item.id);
@@ -107,19 +162,34 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
                 key={mode}
                 type="button"
                 role="tab"
-                aria-selected={filter === mode}
+                aria-selected={activeFilter === mode}
                 onClick={() => setFilter(mode)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                  filter === mode
+                  activeFilter === mode
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {mode === "all"
                   ? `All (${counts.all})`
-                  : `${STATUS_META[mode].label} (${counts[mode]})`}
+                  : `${STATUS_META[mode as ItemStatus].label} (${counts[mode as ItemStatus]})`}
               </button>
             )
+          )}
+          {counts.inConflict > 0 && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeFilter === "in-conflict"}
+              onClick={() => setFilter("in-conflict")}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                activeFilter === "in-conflict"
+                  ? "bg-orange-100 text-orange-900 shadow-sm"
+                  : "text-orange-800 hover:text-orange-900"
+              }`}
+            >
+              In conflict ({counts.inConflict})
+            </button>
           )}
         </div>
         <p className="text-xs text-slate-500">

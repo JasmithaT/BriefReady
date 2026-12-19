@@ -182,6 +182,7 @@ export interface EditableBriefFields {
   pagesAndDeliverables: string;
   existingContext: string;
   contentResponsibilities: string;
+  constraintsAndExclusions: string;
   deadline: string;
   budget: string;
   definitionOfDone: string;
@@ -204,14 +205,7 @@ export function buildEditableBriefFields(analysis: Analysis): EditableBriefField
   const sections = buildConfirmedBriefSections(analysis);
   const conflicts = analysis.conflicts ?? [];
   const conflictCount = conflicts.length;
-  const confirmedCount = analysis.items.filter(
-    (i) => i.status === "confirmed" && !isItemInConflict(i, conflicts)
-  ).length;
   const totalToBeConfirmed = sections.openItemsCount + conflictCount;
-  const countsSummary =
-    conflictCount > 0
-      ? `${confirmedCount} confirmed, ${totalToBeConfirmed} to be confirmed, ${conflictCount} conflicting`
-      : `${confirmedCount} confirmed, ${sections.openItemsCount} to be confirmed`;
 
   const hasBudgetConflict = conflicts.some((c) => c.kind === "budget");
   const hasDeadlineConflict = conflicts.some((c) => c.kind === "deadline");
@@ -225,11 +219,31 @@ export function buildEditableBriefFields(analysis: Analysis): EditableBriefField
   const confirmedFeaturesOnly = sections.scopeAndFeatures.filter(
     (i) => i.category === "feature"
   );
+  const constraintsAndExclusions = sections.constraintsAndStyle.filter(
+    (i) => i.category === "constraint"
+  );
   const definitionOfDoneItems = sections.constraintsAndStyle.filter((i) =>
     /\b(?:sign-?off|approval|definition\s+of\s+done|acceptance|launch-?ready)\b/i.test(
       `${i.title} ${i.quote ?? ""}`
     )
   );
+
+  const shownConfirmedIds = new Set<string>([
+    ...sections.deliverables.map((i) => i.id),
+    ...confirmedScopeOnly.map((i) => i.id),
+    ...confirmedFeaturesOnly.map((i) => i.id),
+    ...sections.existingContext.map((i) => i.id),
+    ...sections.responsibilities.map((i) => i.id),
+    ...constraintsAndExclusions.map((i) => i.id),
+    ...sections.timeline.map((i) => i.id),
+    ...sections.budget.map((i) => i.id),
+    ...definitionOfDoneItems.map((i) => i.id),
+  ]);
+  const confirmedCount = shownConfirmedIds.size;
+  const countsSummary =
+    conflictCount > 0
+      ? `${confirmedCount} confirmed, ${totalToBeConfirmed} to be confirmed, ${conflictCount} conflicting`
+      : `${confirmedCount} confirmed, ${sections.openItemsCount} to be confirmed`;
 
   return {
     overview: `${sections.projectTypeLabel} project brief built strictly from confirmed client statements (${countsSummary}).`,
@@ -241,6 +255,7 @@ export function buildEditableBriefFields(analysis: Analysis): EditableBriefField
     pagesAndDeliverables: itemsToEditableText(sections.deliverables),
     existingContext: itemsToEditableText(sections.existingContext),
     contentResponsibilities: itemsToEditableText(sections.responsibilities),
+    constraintsAndExclusions: itemsToEditableText(constraintsAndExclusions, ""),
     deadline: itemsToEditableText(
       sections.timeline,
       hasDeadlineConflict ? CONFLICT_FALLBACK_TEXT : "To be confirmed"
@@ -380,6 +395,13 @@ export function formatEditableBriefMarkdown(
     "",
     "## Content Responsibilities",
     ...formatEditableSectionLines(fields.contentResponsibilities),
+    ...(fields.constraintsAndExclusions.trim()
+      ? [
+          "",
+          "## Constraints & Exclusions",
+          ...formatEditableSectionLines(fields.constraintsAndExclusions),
+        ]
+      : []),
     "",
     "## Deadline",
     ...formatEditableSectionLines(fields.deadline),
@@ -493,6 +515,18 @@ export function formatDraftBriefMarkdown(
         ]
       : [];
 
+  const constraintsAndExclusions = sections.constraintsAndStyle.filter(
+    (i) => i.category === "constraint"
+  );
+  const constraintsExclusionsLines =
+    constraintsAndExclusions.length > 0
+      ? [
+          "",
+          "## Constraints & Exclusions",
+          ...formatConfirmedLines(constraintsAndExclusions),
+        ]
+      : [];
+
   return [
     `# Project Brief — ${sections.projectTypeLabel}`,
     `Status: ${sections.openItemsCount + conflicts.length > 0 ? "Draft (Items To be confirmed)" : "Confirmed"}`,
@@ -526,6 +560,7 @@ export function formatDraftBriefMarkdown(
     "",
     "## Responsibilities & Client Inputs",
     ...formatConfirmedLines(sections.responsibilities),
+    ...constraintsExclusionsLines,
     "",
     "## Technical Constraints & Style",
     ...formatConfirmedLines(sections.constraintsAndStyle),

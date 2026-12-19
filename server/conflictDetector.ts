@@ -627,17 +627,19 @@ const BUDGET_CUE_REGEX = new RegExp(
 
 const BUDGET_DIGIT_NUM = `${DIGIT_CLASS}[${DIGIT_CLASS.slice(1, -1)},]*(?:\\.${DIGIT_CLASS}{1,2})?`;
 
+const BUDGET_UNIT_SOURCE = "(?:lakhs?|lacs?|crores?|thousand|million|k|m)";
+
 const BUDGET_RANGE_PATTERNS: RegExp[] = [
   new RegExp(
-    `(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|ரூ\\.?|ரூபாய்|रुपये|रुपए)\\s*${BUDGET_DIGIT_NUM}(?:\\s*(?:k|K|lakh|lakhs|lac|lacs))?\\s*(?:-|–|—|to|or)\\s*(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|ரூ\\.?|ரூபாய்|रुपये|रुपए)?\\s*${BUDGET_DIGIT_NUM}(?:\\s*(?:k|K|lakh|lakhs|lac|lacs))?`,
+    `(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|ரூ\\.?|ரூபாய்|रुपये|रुपए)\\s*${BUDGET_DIGIT_NUM}(?:\\s*${BUDGET_UNIT_SOURCE}${WB_END})?\\s*(?:-|–|—|to|or)\\s*(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|ரூ\\.?|ரூபாய்|रुपये|रुपए)?\\s*${BUDGET_DIGIT_NUM}(?:\\s*${BUDGET_UNIT_SOURCE}${WB_END})?`,
     "giu"
   ),
   new RegExp(
-    `${WB_START}between\\s+(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP)?\\s*${BUDGET_DIGIT_NUM}(?:\\s*(?:k|K|lakh|lakhs|lac|lacs))?\\s+and\\s+(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP)?\\s*${BUDGET_DIGIT_NUM}(?:\\s*(?:k|K|lakh|lakhs|lac|lacs))?`,
+    `${WB_START}between\\s+(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP)?\\s*${BUDGET_DIGIT_NUM}(?:\\s*${BUDGET_UNIT_SOURCE}${WB_END})?\\s+and\\s+(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP)?\\s*${BUDGET_DIGIT_NUM}(?:\\s*${BUDGET_UNIT_SOURCE}${WB_END})?`,
     "giu"
   ),
   new RegExp(
-    `${WB_START}${BUDGET_DIGIT_NUM}\\s*(?:k|K|lakh|lakhs|lac|lacs)\\s*(?:-|–|—|to|or)\\s*${BUDGET_DIGIT_NUM}\\s*(?:k|K|lakh|lakhs|lac|lacs)${WB_END}`,
+    `${WB_START}${BUDGET_DIGIT_NUM}\\s*${BUDGET_UNIT_SOURCE}\\s*(?:-|–|—|to|or)\\s*${BUDGET_DIGIT_NUM}\\s*${BUDGET_UNIT_SOURCE}${WB_END}`,
     "giu"
   ),
 ];
@@ -645,7 +647,7 @@ const BUDGET_RANGE_PATTERNS: RegExp[] = [
 function inferCurrencyFamily(raw: string): string {
   if (
     new RegExp(
-      `(?:₹|${WB_START}(?:rs\\.?|inr|lakh|lakhs|lac|lacs|rupees?|ரூ\\.?|ரூபாய்|रुपये|रुपए)${WB_END})`,
+      `(?:₹|${WB_START}(?:rs\\.?|inr|lakhs?|lacs?|crores?|rupees?|ரூ\\.?|ரூபாய்|रुपये|रुपए)${WB_END})`,
       "iu"
     ).test(raw)
   ) {
@@ -664,10 +666,16 @@ function parseMonetaryAmount(raw: string): number | null {
   const base = Number(numMatch[0].replace(/,/g, ""));
   if (!Number.isFinite(base) || base <= 0) return null;
 
-  if (/\d(?:\.\d+)?\s*(?:lakh|lakhs|lac|lacs)\b/i.test(norm)) {
+  if (/\d(?:\.\d+)?\s*(?:crores?)\b/i.test(norm)) {
+    return Math.round(base * 10_000_000);
+  }
+  if (/\d(?:\.\d+)?\s*(?:lakhs?|lacs?)\b/i.test(norm)) {
     return Math.round(base * 100_000);
   }
-  if (/\d(?:\.\d+)?\s*k\b/i.test(norm)) {
+  if (/\d(?:\.\d+)?\s*(?:million|m)\b/i.test(norm)) {
+    return Math.round(base * 1_000_000);
+  }
+  if (/\d(?:\.\d+)?\s*(?:thousand|k)\b/i.test(norm)) {
     return Math.round(base * 1_000);
   }
   return base;
@@ -684,7 +692,7 @@ function detectBudgetConflicts(
 
     const rangeSpans = collectRangeSpans(sentence.text, BUDGET_RANGE_PATTERNS);
     const amountRegex = new RegExp(
-      `(?:(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|ரூ\\.?|ரூபாய்|रुपये|रुपए)\\s*${BUDGET_DIGIT_NUM}(?:\\s*(?:k|K|lakh|lakhs|lac|lacs))?|${WB_START}${BUDGET_DIGIT_NUM}\\s*(?:k|K|lakh|lakhs|lac|lacs|USD|INR|EUR|GBP|Rs\\.?|dollars?|rupees?|ரூ\\.?|ரூபாய்|रुपये|रुपए)${WB_END})`,
+      `(?:(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|ரூ\\.?|ரூபாய்|रुपये|रुपए)\\s*${BUDGET_DIGIT_NUM}(?:\\s*${BUDGET_UNIT_SOURCE}${WB_END})?|${WB_START}${BUDGET_DIGIT_NUM}\\s*(?:${BUDGET_UNIT_SOURCE}|USD|INR|EUR|GBP|Rs\\.?|dollars?|rupees?|ரூ\\.?|ரூபாய்|रुपये|रुपए)${WB_END})`,
       "giu"
     );
 

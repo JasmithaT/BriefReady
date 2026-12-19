@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { analyzeRequest } from "../../../server/pipeline.ts";
+import {
+  countEvidenceItems,
+  filterEvidenceItems,
+} from "../components/EvidencePanel.tsx";
 import { buildSegments } from "../components/HighlightedEvidenceText.tsx";
 import {
   buildConfirmedBriefSections,
@@ -284,5 +288,76 @@ describe("Conflict filtering in Draft Brief, Checklist, and Evidence Helpers", (
     expect(withEmptyConflicts).toEqual(withoutConflicts);
     expect(withEmptyConflicts.map((s) => s.text).join("")).toBe(cleanText);
     expect(withEmptyConflicts.some((s) => Boolean(s.conflict))).toBe(false);
+  });
+
+  it("counts bakery sample as Confirmed 1 and In conflict 9 while leaving clean request counts unchanged", async () => {
+    const bakeryAnalysis = await analyzeRequest({
+      text: BAKERY_CONFLICT_TEXT,
+      disableAi: true,
+    });
+    const bakeryCounts = countEvidenceItems(
+      bakeryAnalysis.items,
+      bakeryAnalysis.conflicts
+    );
+    expect(bakeryCounts.confirmed).toBe(1);
+    expect(bakeryCounts.inConflict).toBe(9);
+    expect(bakeryCounts.all).toBe(bakeryAnalysis.items.length);
+    expect(
+      bakeryCounts.confirmed +
+        bakeryCounts.inConflict +
+        bakeryCounts.unclear +
+        bakeryCounts.missing
+    ).toBe(bakeryCounts.all);
+
+    const allFiltered = filterEvidenceItems(
+      bakeryAnalysis.items,
+      "all",
+      bakeryAnalysis.conflicts
+    );
+    const confirmedFiltered = filterEvidenceItems(
+      bakeryAnalysis.items,
+      "confirmed",
+      bakeryAnalysis.conflicts
+    );
+    const conflictFiltered = filterEvidenceItems(
+      bakeryAnalysis.items,
+      "in-conflict",
+      bakeryAnalysis.conflicts
+    );
+    expect(allFiltered).toEqual(bakeryAnalysis.items);
+    expect(confirmedFiltered).toHaveLength(1);
+    expect(conflictFiltered).toHaveLength(9);
+    expect(
+      confirmedFiltered.every(
+        (i) => !isItemInConflict(i, bakeryAnalysis.conflicts)
+      )
+    ).toBe(true);
+    expect(
+      conflictFiltered.every(
+        (i) =>
+          i.status === "confirmed" &&
+          isItemInConflict(i, bakeryAnalysis.conflicts)
+      )
+    ).toBe(true);
+
+    const cleanAnalysis = await analyzeRequest({
+      text: SAMPLE_REQUESTS[0].text,
+      disableAi: true,
+    });
+    const cleanCounts = countEvidenceItems(
+      cleanAnalysis.items,
+      cleanAnalysis.conflicts
+    );
+    expect(cleanCounts.inConflict).toBe(0);
+    expect(cleanCounts.confirmed).toBe(
+      cleanAnalysis.items.filter((i) => i.status === "confirmed").length
+    );
+    expect(cleanCounts.unclear).toBe(
+      cleanAnalysis.items.filter((i) => i.status === "unclear").length
+    );
+    expect(cleanCounts.missing).toBe(
+      cleanAnalysis.items.filter((i) => i.status === "missing").length
+    );
+    expect(cleanCounts.all).toBe(cleanAnalysis.items.length);
   });
 });

@@ -433,10 +433,12 @@ describe("Duplicate Question Detection", () => {
 
 describe("LLM Model Configuration Guard", () => {
   it("replaces deprecated gemini-2.5-flash with an active Gemini model", () => {
+    const prevAiEnabled = process.env.AI_ENABLED;
     const prevKey = process.env.LLM_API_KEY;
     const prevModel = process.env.LLM_MODEL;
     const prevProvider = process.env.LLM_PROVIDER;
     try {
+      process.env.AI_ENABLED = "true";
       process.env.LLM_PROVIDER = "gemini";
       process.env.LLM_API_KEY = "test-key-placeholder";
       process.env.LLM_MODEL = "gemini-2.5-flash";
@@ -445,10 +447,52 @@ describe("LLM Model Configuration Guard", () => {
       expect(cfg).not.toBeNull();
       expect(cfg?.model).toBe("gemini-4-hydrogen");
     } finally {
+      if (prevAiEnabled === undefined) delete process.env.AI_ENABLED;
+      else process.env.AI_ENABLED = prevAiEnabled;
       if (prevKey === undefined) delete process.env.LLM_API_KEY;
       else process.env.LLM_API_KEY = prevKey;
       if (prevModel === undefined) delete process.env.LLM_MODEL;
       else process.env.LLM_MODEL = prevModel;
+      if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
+      else process.env.LLM_PROVIDER = prevProvider;
+    }
+  });
+
+  it("returns null when AI_ENABLED is unset", () => {
+    const prevAiEnabled = process.env.AI_ENABLED;
+    const prevKey = process.env.LLM_API_KEY;
+    const prevProvider = process.env.LLM_PROVIDER;
+    try {
+      delete process.env.AI_ENABLED;
+      process.env.LLM_PROVIDER = "gemini";
+      process.env.LLM_API_KEY = "test-key-placeholder";
+
+      expect(resolveLlmConfig()).toBeNull();
+    } finally {
+      if (prevAiEnabled === undefined) delete process.env.AI_ENABLED;
+      else process.env.AI_ENABLED = prevAiEnabled;
+      if (prevKey === undefined) delete process.env.LLM_API_KEY;
+      else process.env.LLM_API_KEY = prevKey;
+      if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
+      else process.env.LLM_PROVIDER = prevProvider;
+    }
+  });
+
+  it('returns null when AI_ENABLED is "false"', () => {
+    const prevAiEnabled = process.env.AI_ENABLED;
+    const prevKey = process.env.LLM_API_KEY;
+    const prevProvider = process.env.LLM_PROVIDER;
+    try {
+      process.env.AI_ENABLED = "false";
+      process.env.LLM_PROVIDER = "gemini";
+      process.env.LLM_API_KEY = "test-key-placeholder";
+
+      expect(resolveLlmConfig()).toBeNull();
+    } finally {
+      if (prevAiEnabled === undefined) delete process.env.AI_ENABLED;
+      else process.env.AI_ENABLED = prevAiEnabled;
+      if (prevKey === undefined) delete process.env.LLM_API_KEY;
+      else process.env.LLM_API_KEY = prevKey;
       if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
       else process.env.LLM_PROVIDER = prevProvider;
     }

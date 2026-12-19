@@ -206,6 +206,40 @@ function makeId(prefix: string, index: number): string {
  * Returns the clause substring immediately preceding a match index
  * (back to the nearest sentence or clause separator).
  */
+function getPrecedingSubClause(text: string, matchStart: number): string {
+  const windowStart = Math.max(0, matchStart - 85);
+  const slice = text.slice(windowStart, matchStart);
+  const sepIdx = Math.max(
+    slice.lastIndexOf("."),
+    slice.lastIndexOf("!"),
+    slice.lastIndexOf("?"),
+    slice.lastIndexOf(";"),
+    slice.lastIndexOf("\n"),
+    slice.lastIndexOf(",")
+  );
+  return sepIdx >= 0 ? slice.slice(sepIdx + 1) : slice;
+}
+
+function getSubClauseBounds(
+  text: string,
+  pos: number
+): { start: number; end: number } {
+  const before = text.slice(0, pos);
+  const after = text.slice(pos);
+  const sepIdx = Math.max(
+    before.lastIndexOf("."),
+    before.lastIndexOf("!"),
+    before.lastIndexOf("?"),
+    before.lastIndexOf(";"),
+    before.lastIndexOf("\n"),
+    before.lastIndexOf(",")
+  );
+  const start = sepIdx >= 0 ? sepIdx + 1 : 0;
+  const endOffset = after.search(/[.!?;\n,]/);
+  const end = endOffset === -1 ? text.length : pos + endOffset;
+  return { start, end };
+}
+
 function getPrecedingClause(text: string, matchStart: number): string {
   const windowStart = Math.max(0, matchStart - 85);
   const slice = text.slice(windowStart, matchStart);
@@ -241,12 +275,123 @@ const REFERENCE_CONTEXT_CUES =
   /\b(?:like\s+(?:our|their|the|a)|similar\s+to|inspired\s+by|such\s+as|for\s+example|competitor'?s?|example\s+of)\b/i;
 
 const NEGATION_CUES =
-  /\b(?:no|not|without|don't\s+need|do\s+not\s+need|don't\s+want|do\s+not\s+want|skip|excluding|except)\s*$/i;
+  /\b(?:don['’]t\s+want|do\s+not\s+want|don['’]t\s+need|do\s+not\s+need|no|not|without|skip|never|excluding|except)(?:\s+(?:a|an|the|any))?\s*$/i;
+
+const SOFT_WANT_LEADING_RE =
+  /\b(?:would\s+also\s+like|nice[-\s]+to[-\s]+have|maybe|if\s+possible|could)\b/i;
+
+const SOFT_WANT_TRAILING_RE =
+  /\b(?:would\s+(?:also\s+|really\s+|even\s+)?be\s+(?:a\s+)?nice(?:\s+to\s+have)?|nice[-\s]+to[-\s]+have|if\s+possible)\b/i;
+
+const CLIENT_SUPPLIED_ASSET_REGEX =
+  /\b(?:I|we|client|our\s+team)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|give|write|have)\s+(?:(?:the|all|our|final)\s+)*(?:(?:\d[\d,]*\s+)?(?:[a-z0-9-]+\s+){0,3})?(?:photos?|images?|copy|text|content|logo|branding|brand\s+guidelines|footage|raw\s+footage|script|assets|domain|hosting)[^.,;\n]{0,55}/gi;
+
+const ONLINE_STORE_SYNONYM_RE =
+  /\b(?:online\s+store|e-?commerce\s+(?:store|site|website)|e-?commerce|web\s+shop|online\s+shop)\b/i;
+
+const DELIVERABLE_PATTERN_SOURCE =
+  `${WB_START}(?:online\\s+store|e-?commerce\\s+(?:store|site|website)|e-?commerce|web\\s+shop|online\\s+shop|website|web\\s+site|வெப்சைட்|இணையதளம்|வலைத்தளம்|वेबसाइट)${WB_END}|${WB_START}(?:(?:a|an|the|new)\\s+)?(?:(?<!\\d[-–—])\\d+-page\\s+)?(?:landing\\s+page|homepage|mobile\\s+app|iOS\\s+app|Android\\s+app|web\\s+app|Shopify\\s+store|WordPress\\s+site|Webflow\\s+site|logo|brand\\s+guidelines|brand\\s+identity|pitch\\s+deck|promo\\s+video|explainer\\s+video|YouTube\\s+video|flyer|brochure|மொபைல்\\s+ஆப்|லோகோ|வீடியோ|मोबाइल\\s+ऐप|लोगो|वीडियो)${WB_END}`;
+
+const FEATURE_PATTERN_SOURCE =
+  "\\b(?:contact\\s+form|booking\\s+system|online\\s+booking|appointment\\s+booking|payment\\s+(?:gateway|processing|processor|integration|system|page)|online\\s+payments?|accept(?:ing)?\\s+payments?|(?<=(?:stripe|paypal|card|in-app)\\s+)payments?|Stripe|PayPal|checkout|shopping\\s+cart|login|user\\s+accounts?|authentication|admin\\s+panel|dashboard|search\\s+bar|newsletter\\s+signup|CMS|blog|multi-?language|dark\\s+mode|push\\s+notifications|live\\s+chat|voiceover|subtitles|captions)\\b";
 
 const POSITIVE_REQUEST_CUES =
   /\b(?:need|want|looking\s+for|build|create|design|develop|make|produce|edit|write|redesign|revamp|rebuild|launch|require|scope\s+includes)\b/i;
 
 const REDESIGN_CUES = /\b(?:redesign|revamp|rebuild|refresh|overhaul|replace|migrate)\b/i;
+
+function extractNegatedPhrase(
+  text: string,
+  matchStart: number,
+  matchEnd: number
+): { quote: string; target: string } | null {
+  const preceding = getPrecedingSubClause(text, matchStart);
+  const m = NEGATION_CUES.exec(preceding);
+  if (!m) return null;
+  const negStart = matchStart - m[0].length;
+  const quote = text.slice(negStart, matchEnd).trim();
+  const rawTarget = text.slice(matchStart, matchEnd).trim();
+  const target = rawTarget.replace(/^(?:a|an|the|any)\s+/i, "").trim();
+  return { quote, target: target || rawTarget };
+}
+
+function findSoftWantMatch(
+  text: string,
+  matchStart: number,
+  matchEnd: number
+): { start: number; end: number; quote: string } | null {
+  const { start: clauseStart, end: clauseEnd } = getSubClauseBounds(
+    text,
+    matchStart
+  );
+  const beforeTarget = text.slice(clauseStart, matchStart);
+  const afterTarget = text.slice(matchEnd, Math.max(matchEnd, clauseEnd));
+
+  const leadingMatch = SOFT_WANT_LEADING_RE.exec(beforeTarget);
+  const trailingMatch = SOFT_WANT_TRAILING_RE.exec(afterTarget);
+  if (!leadingMatch && !trailingMatch) return null;
+
+  let quoteStart: number;
+  if (leadingMatch) {
+    quoteStart = clauseStart + leadingMatch.index;
+  } else {
+    const leadingWs = /^\s*/.exec(beforeTarget)?.[0].length ?? 0;
+    quoteStart = Math.min(clauseStart + leadingWs, matchStart);
+  }
+
+  const quoteEnd = trailingMatch
+    ? matchEnd + trailingMatch.index + trailingMatch[0].length
+    : matchEnd;
+
+  const quote = text.slice(quoteStart, quoteEnd).trim();
+  if (!quote) return null;
+  const trimmedStart = text.indexOf(quote, quoteStart);
+  return {
+    start: trimmedStart >= 0 ? trimmedStart : quoteStart,
+    end: (trimmedStart >= 0 ? trimmedStart : quoteStart) + quote.length,
+    quote,
+  };
+}
+
+function findClientSuppliedAssetSpans(
+  text: string
+): Array<{ start: number; end: number }> {
+  const regex = new RegExp(
+    CLIENT_SUPPLIED_ASSET_REGEX.source,
+    CLIENT_SUPPLIED_ASSET_REGEX.flags
+  );
+  const spans: Array<{ start: number; end: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(text)) !== null) {
+    spans.push({ start: m.index, end: m.index + m[0].length });
+  }
+  return spans;
+}
+
+function formatClientAssetTitle(matchText: string): string {
+  const assetRe =
+    /\b(?:raw\s+footage|footage|photos?|images?|copy|written\s+content|text|content|logo|branding|brand\s+guidelines|script|assets|domain|hosting)\b/gi;
+  const seen = new Set<string>();
+  const assets: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = assetRe.exec(matchText)) !== null) {
+    const lower = m[0].toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      assets.push(lower);
+    }
+  }
+  if (assets.length === 0) {
+    return `Client responsibility: ${matchText.trim()}`;
+  }
+  const joined =
+    assets.length === 1
+      ? assets[0]
+      : assets.length === 2
+        ? `${assets[0]} and ${assets[1]}`
+        : `${assets.slice(0, -1).join(", ")} and ${assets[assets.length - 1]}`;
+  return `Client will provide: ${joined}`;
+}
 
 export type MentionRole =
   | "requested"
@@ -259,11 +404,12 @@ export function classifyMentionContext(
   matchStart: number,
   matchEnd: number
 ): MentionRole {
+  const precedingSub = getPrecedingSubClause(text, matchStart);
   const preceding = getPrecedingClause(text, matchStart);
   const sentence = getSurroundingSentence(text, matchStart, matchEnd);
 
-  // Check immediate negation (e.g. "without a blog", "no mobile app")
-  if (NEGATION_CUES.test(preceding.trim())) {
+  // Check immediate negation (e.g. "without a blog", "don't want a website", "no mobile app")
+  if (NEGATION_CUES.test(precedingSub)) {
     return "negated";
   }
 
@@ -310,6 +456,8 @@ export function detectProjectType(text: string): ProjectType {
     video: 0,
   };
 
+  const clientAssetSpans = findClientSuppliedAssetSpans(text);
+
   for (const [type, keywords] of Object.entries(PROJECT_TYPE_KEYWORDS) as Array<
     [Exclude<ProjectType, "other">, string[]]
   >) {
@@ -320,18 +468,22 @@ export function detectProjectType(text: string): ProjectType {
       );
       let match: RegExpExecArray | null;
       while ((match = pattern.exec(text)) !== null) {
-        const role = classifyMentionContext(
-          text,
-          match.index,
-          match.index + match[0].length
-        );
+        const matchStart = match.index;
+        const matchEnd = match.index + match[0].length;
+        const role = classifyMentionContext(text, matchStart, matchEnd);
         if (role === "negated" || role === "reference") {
           continue;
         }
+        if (clientAssetSpans.some((s) => matchStart < s.end && matchEnd > s.start)) {
+          continue;
+        }
         const baseWeight = kw.includes(" ") ? 3 : kw === "app" ? 1 : 2;
+        const isSoftWant = Boolean(findSoftWantMatch(text, matchStart, matchEnd));
         // Contextual mentions ("we have an existing WordPress website, want a mobile app")
-        // carry much less weight than actively requested deliverables
-        const roleMultiplier = role === "existing-context" ? 0.25 : 1;
+        // and soft wants ("a landing page would also be nice") carry much less weight
+        // than actively requested deliverables
+        const roleMultiplier =
+          role === "existing-context" || isSoftWant ? 0.25 : 1;
         scores[type] += baseWeight * roleMultiplier;
       }
     }
@@ -380,6 +532,11 @@ const QTY_NUM_SOURCE = `(?:\\d+|(?:${QTY_NUMBER_WORDS.join("|")}))`;
 const COUNTED_NOUN_SOURCE =
   "(?:pages?|screens?|logos?(?:\\s+options?)?|blog\\s+posts?|posts?|articles?|emails?|videos?|reels?|design\\s+concepts?|concepts?|revisions?|rounds?\\s+of\\s+(?:edits|revisions)|பக்க(?:ம்|ங்கள்)?|பக்க|திரை(?:கள்)?|லோகோ(?:க்கள்)?|லோகோ|பதிவு(?:கள்)?|வீடியோ(?:க்கள்)?|வீடியோ|திருத்த(?:ம்|ங்கள்)|पेज(?:ों)?|पन्नों|पन्ने|पन्ना|स्क्रीन|लोगो|पोस्ट|वीडियो|रिवीज़न|रिवीजन)";
 
+const QTY_MODIFIER_WORD_SOURCE =
+  "(?!and\\b|or\\b|to\\b|of\\b|in\\b|for\\b|with\\b|without\\b|by\\b|at\\b|from\\b|between\\b|about\\b|around\\b|more\\b|less\\b|fewer\\b)[\\p{L}-]+";
+
+const QTY_MODIFIERS_SOURCE = `(?:\\s+${QTY_MODIFIER_WORD_SOURCE}){0,2}?`;
+
 const RANGE_OR_BOUND_QUANTITY_REGEX = new RegExp(
   [
     `(?:(?:around|about|approx(?:imately)?\\.?|roughly|maybe|சுமார்|लगभग|करीब)\\s+)?(?:between|இடையே)\\s+${QTY_NUM_SOURCE}\\s+(?:and|மற்றும்)\\s+${QTY_NUM_SOURCE}(?:\\s+|-)${COUNTED_NOUN_SOURCE}`,
@@ -409,6 +566,72 @@ export function findQuantityRangeOrBoundMatches(
       continue;
     }
     matches.push({ start, end, quote: text.slice(start, end) });
+  }
+  return matches;
+}
+
+const CURRENCY_PREFIX_SOURCE =
+  "(?:[$£€₹]|Rs\\.?|INR|USD|EUR|GBP|CAD|AUD|ரூ\\.?)";
+const CURRENCY_SUFFIX_SOURCE =
+  "(?:USD|EUR|GBP|CAD|AUD|INR|Rs\\.?|dollars?|rupees?|रुपये|रुपए|ரூபாய்|ரூ)";
+const MONEY_UNIT_ALL_SOURCE =
+  "(?:lakhs?|lacs?|crores?|thousand|million|k|m)";
+const MONEY_UNIT_NO_M_SOURCE =
+  "(?:lakhs?|lacs?|crores?|thousand|million)";
+const MONEY_NUM_FLEX_SOURCE =
+  "(?:\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.\\d{1,2})?";
+
+const SINGLE_MONEY_AMOUNT_SOURCE = `(?:${CURRENCY_PREFIX_SOURCE}\\s*${MONEY_NUM_FLEX_SOURCE}(?:\\s*${MONEY_UNIT_ALL_SOURCE}${WB_END})?|${WB_START}${MONEY_NUM_FLEX_SOURCE}(?:\\s*${MONEY_UNIT_ALL_SOURCE})?\\s*${CURRENCY_SUFFIX_SOURCE}${WB_END}|${WB_START}${MONEY_NUM_FLEX_SOURCE}\\s+${MONEY_UNIT_NO_M_SOURCE}${WB_END})`;
+
+const BASE_PLUS_STRETCH_BUDGET_REGEX = new RegExp(
+  `${WB_START}budget(?:\\s+is|\\s+of)?\\s+(${SINGLE_MONEY_AMOUNT_SOURCE})(?:(?!\\.\\s)[^!?;\\n]){0,60}\\b(?:stretch|go\\s+up\\s+to|up\\s+to|max(?:imum)?|flex(?:ible)?\\s+to|bump\\s+(?:it\\s+)?(?:up\\s+)?to)\\b(?:(?!\\.\\s)[^!?;\\n]){0,25}?(${SINGLE_MONEY_AMOUNT_SOURCE})`,
+  "giu"
+);
+
+export function findBasePlusStretchBudgetMatches(
+  text: string
+): Array<{
+  start: number;
+  end: number;
+  quote: string;
+  baseAmount: string;
+  stretchAmount: string;
+}> {
+  const normalized = normalizeIndicDigits(text);
+  const regex = new RegExp(
+    BASE_PLUS_STRETCH_BUDGET_REGEX.source,
+    BASE_PLUS_STRETCH_BUDGET_REGEX.flags
+  );
+  const matches: Array<{
+    start: number;
+    end: number;
+    quote: string;
+    baseAmount: string;
+    stretchAmount: string;
+  }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(normalized)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    const baseAmountRaw = m[1];
+    const stretchAmountRaw = m[2];
+    const baseIdx = m[0].indexOf(baseAmountRaw);
+    const stretchIdx = m[0].lastIndexOf(stretchAmountRaw);
+    const baseAmount =
+      baseIdx >= 0
+        ? text.slice(start + baseIdx, start + baseIdx + baseAmountRaw.length).trim()
+        : baseAmountRaw.trim();
+    const stretchAmount =
+      stretchIdx >= 0
+        ? text.slice(start + stretchIdx, start + stretchIdx + stretchAmountRaw.length).trim()
+        : stretchAmountRaw.trim();
+    matches.push({
+      start,
+      end,
+      quote: text.slice(start, end),
+      baseAmount,
+      stretchAmount,
+    });
   }
   return matches;
 }
@@ -477,6 +700,73 @@ export function extractUnclearFromRules(
       priority: 1,
       source,
     });
+  }
+
+  // 2.25 Base-plus-stretch budgets in a single sentence (neither amount is Confirmed)
+  for (const stretchMatch of findBasePlusStretchBudgetMatches(text)) {
+    const { start, end, quote, baseAmount, stretchAmount } = stretchMatch;
+    const overlaps = occupiedRanges.some(
+      (r) => !(end <= r.start || start >= r.end)
+    );
+    if (overlaps) continue;
+
+    occupiedRanges.push({ start, end });
+    results.push({
+      id: makeId("unclear-budget-stretch", counter++),
+      status: "unclear",
+      category: "budget",
+      title: `Budget given as a base plus stretch: ${baseAmount} to ${stretchAmount}`,
+      quote,
+      note: `Client gave a base budget (${baseAmount}) with a stretch up to ${stretchAmount}, not a single firm figure.`,
+      question:
+        "Which amount is the firm budget, and what is the absolute maximum?",
+      priority: 1,
+      source,
+    });
+  }
+
+  // 2.5 Soft wants (e.g. "a simple landing page would also be nice") -> Unclear, not Confirmed
+  const clientAssetSpans = findClientSuppliedAssetSpans(text);
+  const softWantSpecs: Array<{ source: string; category: ItemCategory }> = [
+    { source: DELIVERABLE_PATTERN_SOURCE, category: "deliverable" },
+    { source: FEATURE_PATTERN_SOURCE, category: "feature" },
+  ];
+  for (const spec of softWantSpecs) {
+    const regex = new RegExp(spec.source, "giu");
+    let swMatch: RegExpExecArray | null;
+    while ((swMatch = regex.exec(normalizedText)) !== null) {
+      const matchStart = swMatch.index;
+      const matchEnd = matchStart + swMatch[0].length;
+      if (clientAssetSpans.some((s) => matchStart < s.end && matchEnd > s.start)) {
+        continue;
+      }
+      const role = classifyMentionContext(text, matchStart, matchEnd);
+      if (role !== "requested") continue;
+      const soft = findSoftWantMatch(text, matchStart, matchEnd);
+      if (!soft) continue;
+      const overlaps = occupiedRanges.some(
+        (r) => !(soft.end <= r.start || soft.start >= r.end)
+      );
+      if (overlaps) continue;
+
+      const target = text
+        .slice(matchStart, matchEnd)
+        .trim()
+        .replace(/^(?:a|an|the|new)\s+/i, "")
+        .trim();
+      occupiedRanges.push({ start: soft.start, end: soft.end });
+      results.push({
+        id: makeId("unclear-soft-want", counter++),
+        status: "unclear",
+        category: spec.category,
+        title: `Optional / unconfirmed scope: ${target}`,
+        quote: soft.quote,
+        note: `Client phrased "${target}" as a soft preference ("${soft.quote}"), not a confirmed requirement.`,
+        question: `Is the ${target} included in scope, or optional?`,
+        priority: 2,
+        source,
+      });
+    }
   }
 
   const detectedLanguage = detectLanguage(text);
@@ -567,7 +857,7 @@ export function extractUnclearFromRules(
   ];
 
   const explicitClientOwnershipRegex =
-    /\b(?:I|we|our\s+team|client)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|write|have|own|manage|handle)\b/i;
+    /\b(?:I|we|our\s+team|client)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|give|write|have|own|manage|handle)\b/i;
   const explicitFreelancerOwnershipRegex =
     /\b(?:you|freelancer|designer|developer)\s+(?:will|'ll|need\s+to|should)\s+(?:write|create|source|shoot|handle|provide|setup|set\s+up)\b/i;
 
@@ -625,7 +915,7 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
   // Concrete Budgets & Money
   {
     regex: new RegExp(
-      `(?:budget(?:\\s+is|\\s+of)?\\s*)?(?:(?:[$£€₹]|Rs\\.?|ரூ\\.?)\\s?\\d{1,3}(?:,\\d{2,3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?(?:\\s*[-–to]+\\s*(?:[$£€₹]|Rs\\.?|ரூ\\.?)?\\s?\\d{1,3}(?:,\\d{2,3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?)?|${WB_START}\\d{1,3}(?:,\\d{2,3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?\\s?(?:USD|EUR|GBP|CAD|AUD|INR|Rs\\.?|rupees?|रुपये|ரூபாய்|ரூ)${WB_END})`,
+      `(?:budget(?:\\s+is|\\s+of)?\\s+)?(?:${SINGLE_MONEY_AMOUNT_SOURCE}(?:\\s*[-–to]+\\s*(?:${SINGLE_MONEY_AMOUNT_SOURCE}|${MONEY_NUM_FLEX_SOURCE}(?:\\s*${MONEY_UNIT_ALL_SOURCE}${WB_END})?))?)`,
       "giu"
     ),
     category: "budget",
@@ -649,7 +939,7 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
   // Explicit Deliverables & Quantities
   {
     regex: new RegExp(
-      `${WB_START}(?:\\d+-page|${QTY_NUM_SOURCE}\\s+${COUNTED_NOUN_SOURCE})${WB_END}`,
+      `${WB_START}(?:\\d+-page|${QTY_NUM_SOURCE}${QTY_MODIFIERS_SOURCE}\\s+${COUNTED_NOUN_SOURCE})${WB_END}`,
       "giu"
     ),
     category: "scope",
@@ -657,16 +947,19 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
     buildTitle: (m) => `Explicit quantity: ${m.trim()}`,
   },
   {
-    regex: new RegExp(
-      `${WB_START}(?:website|web\\s+site|வெப்சைட்|இணையதளம்|வலைத்தளம்|वेबसाइट)${WB_END}|${WB_START}(?:(?:a|an|the|new)\\s+)?(?:(?<!\\d[-–—])\\d+-page\\s+)?(?:landing\\s+page|homepage|mobile\\s+app|iOS\\s+app|Android\\s+app|web\\s+app|e-?commerce\\s+store|Shopify\\s+store|WordPress\\s+site|Webflow\\s+site|logo|brand\\s+guidelines|brand\\s+identity|pitch\\s+deck|promo\\s+video|explainer\\s+video|YouTube\\s+video|flyer|brochure|மொபைல்\\s+ஆப்|லோகோ|வீடியோ|मोबाइल\\s+ऐप|लोगो|वीडियो)${WB_END}`,
-      "giu"
-    ),
+    regex: new RegExp(DELIVERABLE_PATTERN_SOURCE, "giu"),
     category: "deliverable",
     useContextClassifier: true,
-    buildTitle: (m, role) =>
-      role === "existing-context"
-        ? `Existing context: ${m.trim()}`
-        : `Requested deliverable: ${m.trim()}`,
+    buildTitle: (m, role) => {
+      const trimmed = m.trim();
+      if (role === "existing-context") {
+        return `Existing context: ${trimmed}`;
+      }
+      if (ONLINE_STORE_SYNONYM_RE.test(trimmed)) {
+        return "Requested deliverable: online store";
+      }
+      return `Requested deliverable: ${trimmed}`;
+    },
   },
   // Existing Systems, Assets & Integrations
   {
@@ -675,10 +968,22 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
     category: "constraint",
     buildTitle: (m) => `Existing context: ${m.trim()}`,
   },
-  // Explicit Features
+  // Payment Terms (Constraint, not Feature)
   {
     regex:
-      /\b(?:contact\s+form|booking\s+system|online\s+booking|appointment\s+booking|payments?|Stripe|PayPal|checkout|shopping\s+cart|login|user\s+accounts?|authentication|admin\s+panel|dashboard|search\s+bar|newsletter\s+signup|CMS|blog|multi-?language|dark\s+mode|push\s+notifications|live\s+chat|voiceover|subtitles|captions)\b/gi,
+      /\b(?:payment(?:\s+terms?)?(?:\s*:\s*|\s+(?:should\s+be|will\s+be|is|are|of|in)\s+|\s+)(?:\d{1,3}%\s*(?:upfront|advance|deposit|on\s+delivery|on\s+completion)?(?:\s*(?:and|,)\s*\d{1,3}%\s*(?:on\s+delivery|on\s+completion|later|at\s+launch))?|upfront|advance|deposit|milestones?|net\s+\d+)|(?:upfront|advance|deposit)\s+payment|milestone\s+payments?)\b/gi,
+    category: "constraint",
+    buildTitle: (m) => {
+      const termMatch =
+        /\b(\d{1,3}%\s*(?:upfront|advance|deposit|on\s+delivery|on\s+completion)?(?:\s*(?:and|,)\s*\d{1,3}%\s*(?:on\s+delivery|on\s+completion|later|at\s+launch))?|net\s+\d+|milestones?(?:\s+payments?)?|upfront|advance|deposit)\b/i.exec(
+          m
+        );
+      return `Payment terms: ${(termMatch ? termMatch[1] : m).trim()}`;
+    },
+  },
+  // Explicit Features
+  {
+    regex: new RegExp(FEATURE_PATTERN_SOURCE, "gi"),
     category: "feature",
     useContextClassifier: true,
     buildTitle: (m, role) =>
@@ -688,10 +993,12 @@ const CONFIRMED_PATTERNS: PatternSpec[] = [
   },
   // Responsibilities (Client or Freelancer providing materials)
   {
-    regex:
-      /\b(?:I|we|client|our\s+team)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|write|have)\s+(?:(?:the|all|our|final)\s+)*(?:(?:\d[\d,]*\s+)?(?:[a-z0-9-]+\s+){0,3})?(?:photos?|images?|copy|text|content|logo|branding|brand\s+guidelines|footage|raw\s+footage|script|assets|domain|hosting)[^.,;\n]{0,55}/gi,
+    regex: new RegExp(
+      CLIENT_SUPPLIED_ASSET_REGEX.source,
+      CLIENT_SUPPLIED_ASSET_REGEX.flags
+    ),
     category: "responsibility",
-    buildTitle: (m) => `Client responsibility: ${m.trim()}`,
+    buildTitle: (m) => formatClientAssetTitle(m),
   },
   {
     regex:
@@ -725,6 +1032,9 @@ export function extractConfirmedFromRules(
   const results: CandidateItem[] = [];
   const seenQuotes = new Set<string>();
   const rangeOrBoundQuantitySpans = findQuantityRangeOrBoundMatches(text);
+  const baseStretchBudgetSpans = findBasePlusStretchBudgetMatches(text);
+  const clientAssetSpans = findClientSuppliedAssetSpans(text);
+  const excludedSpans: Array<{ start: number; end: number }> = [];
   let counter = 1;
 
   for (const spec of CONFIRMED_PATTERNS) {
@@ -740,6 +1050,31 @@ export function extractConfirmedFromRules(
       if (
         spec.isQuantityRule &&
         rangeOrBoundQuantitySpans.some((r) => start < r.end && end > r.start)
+      ) {
+        continue;
+      }
+
+      // Guard: never mark either amount of a single-sentence base-plus-stretch budget as Confirmed
+      if (
+        spec.category === "budget" &&
+        baseStretchBudgetSpans.some((r) => start < r.end && end > r.start)
+      ) {
+        continue;
+      }
+
+      // Guard: client-supplied assets (e.g. "We will send the logo and photos") are responsibilities, not deliverables
+      if (
+        (spec.category === "deliverable" || spec.category === "feature") &&
+        clientAssetSpans.some((s) => start < s.end && end > s.start)
+      ) {
+        continue;
+      }
+
+      // Guard: skip generic "without ..." constraint when already captured as a "Client excluded:" constraint
+      if (
+        spec.category === "constraint" &&
+        /^without\b/i.test(rawQuote) &&
+        excludedSpans.some((s) => start < s.end && end > s.start)
       ) {
         continue;
       }
@@ -763,19 +1098,33 @@ export function extractConfirmedFromRules(
       if (role === "negated" || role === "reference") {
         // Negated items become explicit scope constraints; references stay style context (not deliverables)
         if (role === "negated") {
-          const negKey = `constraint:excluded:${rawQuote.toLowerCase()}`;
+          const neg = extractNegatedPhrase(text, start, end);
+          const negQuote = neg?.quote ?? rawQuote;
+          const negTarget =
+            neg?.target ?? rawQuote.replace(/^(?:a|an|the|any)\s+/i, "").trim();
+          const negKey = `constraint:excluded:${negTarget.toLowerCase()}`;
           if (!seenQuotes.has(negKey)) {
             seenQuotes.add(negKey);
+            excludedSpans.push({ start: Math.max(0, end - negQuote.length), end });
             results.push({
               id: makeId("confirmed-rule", counter++),
               status: "confirmed",
               category: "constraint",
-              title: `Excluded from scope: ${rawQuote}`,
-              quote: rawQuote,
+              title: `Client excluded: ${negTarget}`,
+              quote: negQuote,
               source,
             });
           }
         }
+        continue;
+      }
+
+      // Guard: soft wants ("would also be nice", "maybe", "if possible", "could") stay Unclear, never Confirmed
+      if (
+        (spec.category === "deliverable" || spec.category === "feature") &&
+        role === "requested" &&
+        findSoftWantMatch(text, start, end)
+      ) {
         continue;
       }
 
@@ -975,10 +1324,29 @@ export function buildMissingChecklistItems(
       isSettled = true;
     }
     if (projectType === "website" && rule.key === "pages") {
-      const hasExplicitCount = new RegExp(
+      const hasDirectExplicitCount = new RegExp(
         `${WB_START}\\d+[-\\s]?(?:pages?|பக்க(?:ம்|ங்கள்)?|பக்க|पेज(?:ों)?|पन्नों|पन्ने|पन्ना)${WB_END}`,
         "iu"
       ).test(lowerText);
+      const confirmedPageCounts = confirmedItems
+        .filter(
+          (i) =>
+            i.status === "confirmed" &&
+            i.category === "scope" &&
+            Boolean(i.quote) &&
+            /^Explicit quantity:/i.test(i.title) &&
+            new RegExp(
+              `(?:pages?|பக்க(?:ம்|ங்கள்)?|பக்க|पेज(?:ों)?|पन्नों|पन्ने|पन्ना)${WB_END}`,
+              "iu"
+            ).test(i.quote!.trim())
+        )
+        .map((i) => i.quote!.trim());
+      const hasModifiedPageCount = confirmedPageCounts.some((q) =>
+        new RegExp(
+          `^${QTY_NUM_SOURCE}\\s+${QTY_MODIFIER_WORD_SOURCE}(?:\\s+${QTY_MODIFIER_WORD_SOURCE})?\\s+(?:pages?|பக்க(?:ம்|ங்கள்)?|பக்க|पेज(?:ों)?|पन्नों|पन्ने|पन्ना)$`,
+          "iu"
+        ).test(normalizeIndicDigits(q))
+      );
       const hasLandingPage = /\b(?:landing\s+page|one-?pager|single\s+page)\b/i.test(
         lowerText
       );
@@ -992,8 +1360,29 @@ export function buildMissingChecklistItems(
         "portfolio",
         "faq",
       ].filter((name) => new RegExp(`\\b${name}\\b`, "i").test(lowerText));
+
+      if (hasModifiedPageCount && pageNamesMatched.length < 2) {
+        const joinedCounts =
+          confirmedPageCounts.length === 1
+            ? confirmedPageCounts[0]
+            : confirmedPageCounts.length === 2
+              ? `${confirmedPageCounts[0]} and ${confirmedPageCounts[1]}`
+              : `${confirmedPageCounts.slice(0, -1).join(", ")} and ${confirmedPageCounts[confirmedPageCounts.length - 1]}`;
+        missing.push({
+          id: makeId("missing-rule", counter++),
+          status: "missing",
+          category: rule.category,
+          title: "Page names and structure",
+          note: "Explicit page counts were confirmed, but specific page names and structure are not yet listed.",
+          question: `Which pages should the ${joinedCounts} include?`,
+          priority: rule.priority,
+          source: "rules",
+        });
+        continue;
+      }
+
       isSettled =
-        hasExplicitCount || hasLandingPage || pageNamesMatched.length >= 2;
+        hasDirectExplicitCount || hasLandingPage || pageNamesMatched.length >= 2;
     }
 
     if (projectType === "content" && rule.key === "quantity") {

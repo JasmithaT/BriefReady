@@ -53,9 +53,14 @@ BriefReady was built with significant help from Google AI Studio (Gemini) and it
    BriefReady works out of the box with its deterministic rules engine even without an API key. To enable the optional structured-output AI layer on the backend:
 
    ```env
+   # Off by default; set to "true" to enable the optional AI layer
+   AI_ENABLED=false
    LLM_PROVIDER=gemini
    LLM_API_KEY=your_gemini_api_key
-   LLM_MODEL=gemini-4-hydrogen
+   # Optional: override the default Gemini model (leave unset to use the server default)
+   # LLM_MODEL=
+   # Optional: hard timeout in milliseconds for the whole AI call (default: 8000)
+   # LLM_TIMEOUT_MS=8000
    ```
 
    To swap to OpenAI or any OpenAI-compatible provider:
@@ -110,4 +115,4 @@ All `/api/*` routes are rate-limited to 20 requests/minute per IP and never log 
 
 1. Push this repository to GitHub and import the project in Vercel.
 2. Vercel automatically detects `vercel.json`, builds the client with `npm run build` (`dist/`), and deploys the serverless Express handlers under `/api/*` (`/api/analyze`, `/api/update`, `/api/health`).
-3. Set `LLM_PROVIDER`, `LLM_API_KEY`, and `LLM_MODEL` in Vercel Project Settings -> Environment Variables and deploy.
+3. Optionally set `AI_ENABLED=true`, `LLM_PROVIDER`, `LLM_API_KEY`, and `LLM_MODEL` in Vercel Project Settings -> Environment Variables to enable the AI layer (AI is off by default in production), then deploy.

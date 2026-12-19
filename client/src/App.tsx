@@ -16,7 +16,10 @@ import type { Analysis, Item, ProjectType } from "../../shared/schema.ts";
 import { ClientReplyPanel } from "./components/ClientReplyPanel.tsx";
 import { ConflictPanel } from "./components/ConflictPanel.tsx";
 import { DraftBriefPanel } from "./components/DraftBriefPanel.tsx";
-import { EvidencePanel } from "./components/EvidencePanel.tsx";
+import {
+  countEvidenceItems,
+  EvidencePanel,
+} from "./components/EvidencePanel.tsx";
 import { ExportMenu } from "./components/ExportMenu.tsx";
 import { HighlightedEvidenceText } from "./components/HighlightedEvidenceText.tsx";
 import { HistoryPanel } from "./components/HistoryPanel.tsx";
@@ -526,12 +529,14 @@ export default function App() {
     Boolean(copyError) ||
     selectedItemId !== null;
 
-  const confirmedCount =
-    analysis?.items.filter((i) => i.status === "confirmed").length ?? 0;
-  const unclearCount =
-    analysis?.items.filter((i) => i.status === "unclear").length ?? 0;
-  const missingCount =
-    analysis?.items.filter((i) => i.status === "missing").length ?? 0;
+  const headerCounts = countEvidenceItems(
+    analysis?.items ?? [],
+    visibleConflicts
+  );
+  const confirmedCount = headerCounts.confirmed;
+  const unclearCount = headerCounts.unclear;
+  const missingCount = headerCounts.missing;
+  const inConflictCount = headerCounts.inConflict;
   const clientQuestionCount = analysis
     ? deduplicateClientQuestions(itemsForQuestions, analysis.projectType).length
     : 0;
@@ -1134,6 +1139,16 @@ export default function App() {
                         <span className="text-red-700 font-medium tabular-nums">
                           {missingCount} Missing
                         </span>
+                        {inConflictCount > 0 && (
+                          <>
+                            <span className="text-slate-300" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="text-orange-800 font-medium tabular-nums">
+                              {inConflictCount} In conflict
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">

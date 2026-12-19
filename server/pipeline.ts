@@ -184,6 +184,9 @@ export function narrowWebsiteDeliverableQuotes(
     ) {
       return item;
     }
+    if (/\be-?commerce\s+website\b/i.test(item.quote)) {
+      return item;
+    }
     const nounMatch = /\b(website|web\s+site)\b/i.exec(item.quote);
     if (!nounMatch) {
       return item;

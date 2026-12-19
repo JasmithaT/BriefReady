@@ -65,6 +65,12 @@ const SECTION_CONFIG: Array<{
     rows: 2,
   },
   {
+    key: "constraintsAndExclusions",
+    label: "Constraints & Exclusions",
+    placeholder: "To be confirmed",
+    rows: 2,
+  },
+  {
     key: "deadline",
     label: "Deadline",
     placeholder: "To be confirmed",
@@ -390,7 +396,14 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
         )}
 
         <div className="divide-y divide-slate-200 mt-4">
-          {SECTION_CONFIG.map((sec) => {
+          {SECTION_CONFIG.filter((sec) => {
+            if (sec.key !== "constraintsAndExclusions") return true;
+            return (
+              isEditingAll ||
+              editingSection === sec.key ||
+              savedFields.constraintsAndExclusions.trim().length > 0
+            );
+          }).map((sec) => {
             const value = savedFields[sec.key];
             const isSectionEditing = isEditingAll || editingSection === sec.key;
             const isUnconfirmed =

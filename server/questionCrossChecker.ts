@@ -5,7 +5,10 @@ import {
 } from "../shared/language.ts";
 import { detectQuestionIntent } from "../shared/questionDeduplicator.ts";
 import type { Item } from "../shared/schema.ts";
-import { findQuantityRangeOrBoundMatches } from "./rulesEngine.ts";
+import {
+  findBasePlusStretchBudgetMatches,
+  findQuantityRangeOrBoundMatches,
+} from "./rulesEngine.ts";
 
 const EXPLICIT_MONEY_RE = new RegExp(
   `(?:[$£€₹]\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?|${WB_START}(?:Rs\\.?|INR)\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?|${WB_START}\\d{1,3}(?:,\\d{3})*(?:\\.\\d{1,2})?(?:\\s?[kK])?\\s?(?:USD|EUR|GBP|CAD|AUD|INR|Rs\\.?|rupees?)${WB_END})`,
@@ -62,11 +65,29 @@ export function isTentativeTimelineItem(
   );
 }
 
-function hasConfirmedBudget(originalText: string, confirmedItems: Item[]): boolean {
+function isBasePlusStretchBudgetItem(
+  item: Pick<Item, "status" | "category" | "title">
+): boolean {
+  return (
+    item.status === "unclear" &&
+    item.category === "budget" &&
+    /^Budget given as a base plus stretch:/i.test(item.title)
+  );
+}
+
+function hasConfirmedBudget(
+  originalText: string,
+  confirmedItems: Item[],
+  baseStretchSpans: Array<{ start: number; end: number }>
+): boolean {
   if (confirmedItems.some((i) => i.status === "confirmed" && i.category === "budget")) {
     return true;
   }
-  return EXPLICIT_MONEY_RE.test(originalText);
+  return hasMatchOutsideRangeSpans(
+    originalText,
+    EXPLICIT_MONEY_RE,
+    baseStretchSpans
+  );
 }
 
 function hasConfirmedFirmDate(originalText: string, confirmedItems: Item[]): boolean {
@@ -182,7 +203,7 @@ function hasConfirmedOwnershipForAsset(
   // Check sentences with explicit client/freelancer ownership verbs
   const sentences = originalText.split(/[.!?\n;\u0964\u0965]+/);
   const ownershipVerb =
-    /\b(?:i|we|our\s+team|client|you|freelancer|designer|developer)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|write|create|shoot|own|manage|handle)\b/i;
+    /\b(?:i|we|our\s+team|client|you|freelancer|designer|developer)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|give|write|create|shoot|own|manage|handle)\b/i;
   return sentences.some((s) => ownershipVerb.test(s) && assetRegex.test(s));
 }
 
@@ -200,7 +221,15 @@ export function crossCheckAndFilterQuestions(
 ): Item[] {
   const normalizedText = normalizeIndicDigits(originalText);
   const confirmedItems = items.filter((i) => i.status === "confirmed");
-  const budgetConfirmed = hasConfirmedBudget(normalizedText, confirmedItems);
+  const baseStretchSpans = findBasePlusStretchBudgetMatches(originalText);
+  const budgetConfirmed = hasConfirmedBudget(
+    normalizedText,
+    confirmedItems,
+    baseStretchSpans
+  );
+  const baseStretchBudgetPresent = items.some((i) =>
+    isBasePlusStretchBudgetItem(i)
+  );
   const firmDateConfirmed = hasConfirmedFirmDate(normalizedText, confirmedItems);
   const tentativeTimelinePresent = items.some((i) =>
     isTentativeTimelineItem(i)
@@ -291,9 +320,11 @@ export function crossCheckAndFilterQuestions(
     const qLower = question.toLowerCase();
     const hayLower = `${item.title} ${question}`.toLowerCase();
 
-    // 1. Never ask about budget if budget is already explicitly confirmed
+    // 1. Never ask about budget if budget is already explicitly confirmed,
+    //    and preserve base-plus-stretch budget clarifications without duplicate generic budget prompts
     if (
-      budgetConfirmed &&
+      (budgetConfirmed || baseStretchBudgetPresent) &&
+      !isBasePlusStretchBudgetItem(item) &&
       (intent === "budget" ||
         item.category === "budget" ||
         /\b(?:budget|price\s+range|rate\s+expectation|how\s+much\s+(?:are\s+you\s+spending|do\s+you\s+plan))\b/i.test(
@@ -304,13 +335,43 @@ export function crossCheckAndFilterQuestions(
     }
 
     // 2. Never ask generic target/launch date questions when a firm date is confirmed
+    //    (keep vague "soon" when it describes client-supplied asset delivery, not launch date)
     if (
       firmDateConfirmed &&
       (intent === "timeline" ||
         (item.category === "date" &&
           !/\bperformance|page-load|loading\b/i.test(qLower)))
     ) {
-      continue;
+      const isAssetDeliverySoon =
+        item.status === "unclear" &&
+        item.category === "date" &&
+        item.quote?.trim().toLowerCase() === "soon" &&
+        typeof item.start === "number" &&
+        (() => {
+          const before = originalText.slice(
+            Math.max(0, item.start - 80),
+            item.start
+          );
+          const sepIdx = Math.max(
+            before.lastIndexOf("."),
+            before.lastIndexOf("!"),
+            before.lastIndexOf("?"),
+            before.lastIndexOf("\n"),
+            before.lastIndexOf(",")
+          );
+          const clause = (
+            sepIdx >= 0 ? before.slice(sepIdx + 1) : before
+          ).toLowerCase();
+          return (
+            /\b(?:send|provide|supply|share|give)\b/.test(clause) &&
+            /\b(?:logo|photos?|copy|content|images?|assets?|branding|footage|script)\b/.test(
+              clause
+            )
+          );
+        })();
+      if (!isAssetDeliverySoon) {
+        continue;
+      }
     }
 
     // 3. Preserve tentative timelines — remove generic "what is your target date?"

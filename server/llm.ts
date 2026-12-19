@@ -52,7 +52,7 @@ const DEPRECATED_GEMINI_MODELS = new Set([
 ]);
 
 export function resolveLlmConfig(): LlmConfig | null {
-  if (process.env.AI_ENABLED === "false") {
+  if (process.env.AI_ENABLED !== "true") {
     return null;
   }
 
