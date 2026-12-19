@@ -14,6 +14,8 @@ import {
   isItemInConflict,
   SAMPLE_REQUESTS,
 } from "./briefFormatter.ts";
+import { buildExportMarkdown, buildPrintableHtml } from "./exportBundle.ts";
+import { createSnapshot, getSnapshotCounts } from "./versionHistory.ts";
 
 const BAKERY_CONFLICT_TEXT =
   "I need a 5 page website for my bakery. Actually it should have 10 pages with a gallery. Our budget is $500. We can pay up to $2,000 if needed. We want to launch by March 10. The shop must be live by April 2. I only need a simple site. We also want a blog and online store.";
@@ -359,5 +361,103 @@ describe("Conflict filtering in Draft Brief, Checklist, and Evidence Helpers", (
       cleanAnalysis.items.filter((i) => i.status === "missing").length
     );
     expect(cleanCounts.all).toBe(cleanAnalysis.items.length);
+  });
+
+  it("matches header, first history snapshot, and exported Markdown/HTML counts on bakery and clean requests", async () => {
+    const bakeryAnalysis = await analyzeRequest({
+      text: BAKERY_CONFLICT_TEXT,
+      disableAi: true,
+    });
+    const bakerySnapshot = createSnapshot({
+      label: "Original request",
+      replyText: "",
+      analysis: bakeryAnalysis,
+      timestamp: "2026-12-18T10:00:00.000Z",
+    });
+
+    const headerCounts = countEvidenceItems(
+      bakeryAnalysis.items,
+      bakeryAnalysis.conflicts
+    );
+    const snapshotCounts = getSnapshotCounts(bakerySnapshot.analysis);
+
+    expect(headerCounts).toEqual({
+      all: bakeryAnalysis.items.length,
+      confirmed: 1,
+      unclear: 1,
+      missing: 5,
+      inConflict: 9,
+    });
+    expect(snapshotCounts).toEqual({
+      confirmed: headerCounts.confirmed,
+      unclear: headerCounts.unclear,
+      missing: headerCounts.missing,
+      inConflict: headerCounts.inConflict,
+      conflictCount: bakeryAnalysis.conflicts.length,
+      totalItems: headerCounts.all,
+    });
+    expect(
+      snapshotCounts.confirmed +
+        snapshotCounts.unclear +
+        snapshotCounts.missing +
+        snapshotCounts.inConflict
+    ).toBe(bakeryAnalysis.items.length);
+
+    const exportedMd = buildExportMarkdown({
+      analysis: bakeryAnalysis,
+      originalText: BAKERY_CONFLICT_TEXT,
+      snapshots: [bakerySnapshot],
+      exportDate: new Date(2026, 11, 18),
+    });
+    expect(exportedMd).toContain(
+      "1 Confirmed, 1 Unclear, 5 Missing, 9 In conflict"
+    );
+
+    const exportedHtml = buildPrintableHtml({
+      analysis: bakeryAnalysis,
+      originalText: BAKERY_CONFLICT_TEXT,
+      snapshots: [bakerySnapshot],
+      exportDate: new Date(2026, 11, 18),
+    });
+    expect(exportedHtml).toContain(
+      "1 Confirmed · 1 Unclear · 5 Missing · 9 In conflict"
+    );
+    expect(exportedHtml).toContain(
+      "1 Confirmed, 1 Unclear, 5 Missing, 9 In conflict"
+    );
+
+    const cleanAnalysis = await analyzeRequest({
+      text: SAMPLE_REQUESTS[0].text,
+      disableAi: true,
+    });
+    const cleanSnapshot = createSnapshot({
+      label: "Original request",
+      replyText: "",
+      analysis: cleanAnalysis,
+      timestamp: "2026-12-18T10:00:00.000Z",
+    });
+    const cleanHeaderCounts = countEvidenceItems(
+      cleanAnalysis.items,
+      cleanAnalysis.conflicts
+    );
+    const cleanSnapshotCounts = getSnapshotCounts(cleanSnapshot.analysis);
+
+    expect(cleanSnapshotCounts).toEqual({
+      confirmed: cleanHeaderCounts.confirmed,
+      unclear: cleanHeaderCounts.unclear,
+      missing: cleanHeaderCounts.missing,
+      inConflict: 0,
+      conflictCount: 0,
+      totalItems: cleanAnalysis.items.length,
+    });
+    expect(cleanSnapshotCounts.confirmed).toBe(
+      cleanAnalysis.items.filter((i) => i.status === "confirmed").length
+    );
+    expect(cleanSnapshotCounts.unclear).toBe(
+      cleanAnalysis.items.filter((i) => i.status === "unclear").length
+    );
+    expect(cleanSnapshotCounts.missing).toBe(
+      cleanAnalysis.items.filter((i) => i.status === "missing").length
+    );
   });
 });

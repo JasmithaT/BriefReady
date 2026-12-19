@@ -11,9 +11,13 @@ import {
 import type { Conflict, Item, ItemStatus, Priority } from "../../../shared/schema.ts";
 import {
   CATEGORY_LABELS,
+  countEvidenceItems,
+  type EvidenceCounts,
   isItemInConflict,
   PRIORITY_LABELS,
 } from "../utils/briefFormatter.ts";
+
+export { countEvidenceItems, type EvidenceCounts };
 
 interface EvidencePanelProps {
   items: Item[];
@@ -26,46 +30,6 @@ interface EvidencePanelProps {
 }
 
 export type FilterMode = "all" | ItemStatus | "in-conflict";
-
-export interface EvidenceCounts {
-  all: number;
-  confirmed: number;
-  unclear: number;
-  missing: number;
-  inConflict: number;
-}
-
-export function countEvidenceItems(
-  items: Item[],
-  conflicts?: Conflict[]
-): EvidenceCounts {
-  let confirmed = 0;
-  let unclear = 0;
-  let missing = 0;
-  let inConflict = 0;
-
-  for (const item of items) {
-    if (item.status === "confirmed") {
-      if (isItemInConflict(item, conflicts)) {
-        inConflict += 1;
-      } else {
-        confirmed += 1;
-      }
-    } else if (item.status === "unclear") {
-      unclear += 1;
-    } else {
-      missing += 1;
-    }
-  }
-
-  return {
-    all: items.length,
-    confirmed,
-    unclear,
-    missing,
-    inConflict,
-  };
-}
 
 export function filterEvidenceItems(
   items: Item[],

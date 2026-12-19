@@ -5,7 +5,7 @@ import type {
   ItemCategory,
   ItemStatus,
 } from "../../../shared/schema.ts";
-import { isItemInConflict } from "./briefFormatter.ts";
+import { countEvidenceItems, isItemInConflict } from "./briefFormatter.ts";
 
 export interface SnapshotCounts {
   confirmed: number;
@@ -137,30 +137,15 @@ export function getSnapshotCounts(
     dismissedConflictIds
   );
 
-  let confirmed = 0;
-  let unclear = 0;
-  let missing = 0;
-  let inConflict = 0;
-
-  for (const item of analysis.items) {
-    if (isItemInConflict(item, activeConflicts)) {
-      inConflict += 1;
-    } else if (item.status === "confirmed") {
-      confirmed += 1;
-    } else if (item.status === "unclear") {
-      unclear += 1;
-    } else {
-      missing += 1;
-    }
-  }
+  const counts = countEvidenceItems(analysis.items, activeConflicts);
 
   return {
-    confirmed,
-    unclear,
-    missing,
-    inConflict,
+    confirmed: counts.confirmed,
+    unclear: counts.unclear,
+    missing: counts.missing,
+    inConflict: counts.inConflict,
     conflictCount: activeConflicts.length,
-    totalItems: analysis.items.length,
+    totalItems: counts.all,
   };
 }
 

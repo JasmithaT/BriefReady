@@ -112,14 +112,53 @@ export function isItemInConflict(
   );
 }
 
+export interface EvidenceCounts {
+  all: number;
+  confirmed: number;
+  unclear: number;
+  missing: number;
+  inConflict: number;
+}
+
+export function countEvidenceItems(
+  items: Item[],
+  conflicts?: Conflict[]
+): EvidenceCounts {
+  let confirmed = 0;
+  let unclear = 0;
+  let missing = 0;
+  let inConflict = 0;
+
+  for (const item of items) {
+    if (item.status === "confirmed") {
+      if (isItemInConflict(item, conflicts)) {
+        inConflict += 1;
+      } else {
+        confirmed += 1;
+      }
+    } else if (item.status === "unclear") {
+      unclear += 1;
+    } else {
+      missing += 1;
+    }
+  }
+
+  return {
+    all: items.length,
+    confirmed,
+    unclear,
+    missing,
+    inConflict,
+  };
+}
+
 export function buildConfirmedBriefSections(analysis: Analysis): BriefSections {
   const conflicts = analysis.conflicts ?? [];
+  const counts = countEvidenceItems(analysis.items, conflicts);
   const confirmed = analysis.items.filter(
     (item) => item.status === "confirmed" && !isItemInConflict(item, conflicts)
   );
-  const openItemsCount = analysis.items.filter(
-    (item) => item.status === "unclear" || item.status === "missing"
-  ).length;
+  const openItemsCount = counts.unclear + counts.missing;
 
   const existingContext = deduplicateBriefSectionItems(
     confirmed.filter((i) => isExistingContextTitle(i.title))
