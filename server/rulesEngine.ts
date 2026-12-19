@@ -860,6 +860,12 @@ export function extractUnclearFromRules(
     /\b(?:I|we|our\s+team|client)\s+(?:will|'ll|can|already)?\s*(?:send|provide|supply|share|give|write|have|own|manage|handle)\b/i;
   const explicitFreelancerOwnershipRegex =
     /\b(?:you|freelancer|designer|developer)\s+(?:will|'ll|need\s+to|should)\s+(?:write|create|source|shoot|handle|provide|setup|set\s+up)\b/i;
+  const logoCreationVerbRegex =
+    /\b(?:design(?:ing)?|creat(?:e|ing)|redesign(?:ing)?|rebrand(?:ing)?|craft(?:ing)?)\b/i;
+  const logoRequestVerbRegex =
+    /\b(?:need|needs|want|wants|would\s+like|looking\s+for|require|requires|make|makes|making)\b/i;
+  const indefiniteLogoDetRegex = /\b(?:a|an)\s+(?:new\s+)?$/i;
+  const newLogoDetRegex = /\b(?:a|an)?\s*new\s*$/i;
 
   for (const target of ownershipTargets) {
     const match = target.regex.exec(text);
@@ -868,11 +874,20 @@ export function extractUnclearFromRules(
     const start = match.index;
     const end = start + match[0].length;
     const sentence = getSurroundingSentence(text, start, end);
+    const preceding = getPrecedingSubClause(text, start);
     const role = classifyMentionContext(text, start, end);
+
+    const isRequestedLogoDeliverable =
+      target.label === "brand assets/logo" &&
+      (logoCreationVerbRegex.test(preceding) ||
+        newLogoDetRegex.test(preceding) ||
+        (logoRequestVerbRegex.test(preceding) &&
+          indefiniteLogoDetRegex.test(preceding)));
 
     const hasExplicitOwnership =
       explicitClientOwnershipRegex.test(sentence) ||
       explicitFreelancerOwnershipRegex.test(sentence) ||
+      isRequestedLogoDeliverable ||
       role === "negated" ||
       role === "reference";
 
@@ -1282,6 +1297,19 @@ export function buildResponsibilityFollowUpItems(
   return followUps;
 }
 
+function hasNonNegatedKeywordMatch(text: string, kw: string): boolean {
+  const pattern = new RegExp(`${WB_START}${escapeRegex(kw)}${WB_END}`, "giu");
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (classifyMentionContext(text, start, end) !== "negated") {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function buildMissingChecklistItems(
   projectType: ProjectType,
   combinedText: string,
@@ -1289,10 +1317,17 @@ export function buildMissingChecklistItems(
   unclearItems: Item[] = []
 ): CandidateItem[] {
   const checklist = checklistsByType[projectType] ?? checklistsByType.other;
-  const lowerText = normalizeIndicDigits(combinedText).toLowerCase();
+  const normalizedText = normalizeIndicDigits(combinedText);
+  const lowerText = normalizedText.toLowerCase();
   const confirmedCategories = new Set(confirmedItems.map((i) => i.category));
   const confirmedQuotesLower = normalizeIndicDigits(
     confirmedItems.map((i) => `${i.title} ${i.quote ?? ""}`).join(" ")
+  ).toLowerCase();
+  const nonExcludedConfirmedQuotesLower = normalizeIndicDigits(
+    confirmedItems
+      .filter((i) => !/^Client excluded:/i.test(i.title))
+      .map((i) => `${i.title} ${i.quote ?? ""}`)
+      .join(" ")
   ).toLowerCase();
 
   const hasTentativeTimeline = unclearItems.some(
@@ -1315,6 +1350,12 @@ export function buildMissingChecklistItems(
         `${WB_START}${escapeRegex(kw)}${WB_END}`,
         "iu"
       );
+      if (rule.key === "features") {
+        return (
+          hasNonNegatedKeywordMatch(normalizedText, kw) ||
+          pattern.test(nonExcludedConfirmedQuotesLower)
+        );
+      }
       return pattern.test(lowerText) || pattern.test(confirmedQuotesLower);
     });
 

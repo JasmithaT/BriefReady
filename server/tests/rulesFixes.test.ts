@@ -445,4 +445,115 @@ describe("Rules Engine Fixes (negation, soft wants, client assets, payment terms
       formatEditableBriefMarkdown(noConstraint, noConstraintFields, [], noConstraintText)
     ).not.toContain("## Constraints & Exclusions");
   });
+
+  it("skips logo ownership warning for requested logo deliverables and keeps features Missing when only negated", async () => {
+    const tuitionText =
+      "Hi, I need a logo and a 3 page website for my tuition center. My budget is $1,200. Please finish it quickly. I don't want a blog.";
+    const analysis = await analyzeRequest({
+      text: tuitionText,
+      disableAi: true,
+    });
+    assertExactQuotes(tuitionText, analysis.items);
+
+    expect(
+      analysis.items.some(
+        (i) =>
+          i.status === "unclear" &&
+          i.title === "Unclear deliverable ownership: brand assets/logo"
+      )
+    ).toBe(false);
+    expect(
+      analysis.items.some(
+        (i) =>
+          i.status === "confirmed" &&
+          i.category === "deliverable" &&
+          /logo/i.test(i.title)
+      )
+    ).toBe(true);
+    expect(
+      analysis.items.some(
+        (i) =>
+          i.status === "missing" &&
+          i.title === "Required site features & integrations"
+      )
+    ).toBe(true);
+    expect(
+      analysis.items.some(
+        (i) =>
+          i.status === "confirmed" &&
+          i.category === "constraint" &&
+          i.title === "Client excluded: blog" &&
+          i.quote === "don't want a blog"
+      )
+    ).toBe(true);
+
+    // Creation / request logo phrases must not trigger ownership warning
+    for (const phrase of [
+      "We want a logo for our shop.",
+      "Please design a logo and website.",
+      "Can you create a logo for us?",
+      "Please make a logo for my cafe.",
+      "We need a website and a new logo.",
+    ]) {
+      const a = await analyzeRequest({ text: phrase, disableAi: true });
+      assertExactQuotes(phrase, a.items);
+      expect(
+        a.items.some(
+          (i) =>
+            i.status === "unclear" &&
+            i.title === "Unclear deliverable ownership: brand assets/logo"
+        )
+      ).toBe(false);
+    }
+
+    // Ambiguous logo mentions without a creation or supply verb keep ownership warning
+    for (const phrase of [
+      "We need a website. Logo.",
+      "We need a website with the logo.",
+      "We need a website with my logo.",
+      "We need a website with our logo.",
+    ]) {
+      const a = await analyzeRequest({ text: phrase, disableAi: true });
+      assertExactQuotes(phrase, a.items);
+      expect(
+        a.items.some(
+          (i) =>
+            i.status === "unclear" &&
+            i.title === "Unclear deliverable ownership: brand assets/logo"
+        )
+      ).toBe(true);
+    }
+
+    // Other negated feature phrasings keep "Required site features & integrations" Missing
+    for (const phrase of [
+      "I need a 3 page website. No blog.",
+      "I need a 3 page website without a blog.",
+    ]) {
+      const a = await analyzeRequest({ text: phrase, disableAi: true });
+      assertExactQuotes(phrase, a.items);
+      expect(
+        a.items.some(
+          (i) =>
+            i.status === "missing" &&
+            i.title === "Required site features & integrations"
+        )
+      ).toBe(true);
+    }
+
+    // Non-negated confirmed feature still settles "Required site features & integrations"
+    const withFeatureText =
+      "I need a 3 page website. I don't want a blog. I need a contact form.";
+    const withFeature = await analyzeRequest({
+      text: withFeatureText,
+      disableAi: true,
+    });
+    assertExactQuotes(withFeatureText, withFeature.items);
+    expect(
+      withFeature.items.some(
+        (i) =>
+          i.status === "missing" &&
+          i.title === "Required site features & integrations"
+      )
+    ).toBe(false);
+  });
 });
