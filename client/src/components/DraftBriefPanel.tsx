@@ -17,6 +17,8 @@ interface DraftBriefPanelProps {
   analysis: Analysis;
   originalText: string;
   onBriefTextChange?: (markdown: string) => void;
+  onBriefCustomizedChange?: (isCustomized: boolean) => void;
+  onCustomDeliverablesChange?: (customDeliverables: string[]) => void;
   lang?: string;
 }
 
@@ -92,6 +94,8 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   analysis,
   originalText,
   onBriefTextChange,
+  onBriefCustomizedChange,
+  onCustomDeliverablesChange,
   lang,
 }) => {
   const sections = buildConfirmedBriefSections(analysis);
@@ -181,6 +185,14 @@ export const DraftBriefPanel: React.FC<DraftBriefPanelProps> = ({
   useEffect(() => {
     onBriefTextChange?.(activeMarkdown);
   }, [activeMarkdown, onBriefTextChange]);
+
+  useEffect(() => {
+    onBriefCustomizedChange?.(hasCustomSectionEdits || isMarkdownDirty);
+  }, [hasCustomSectionEdits, isMarkdownDirty, onBriefCustomizedChange]);
+
+  useEffect(() => {
+    onCustomDeliverablesChange?.(customDeliverables);
+  }, [customDeliverables, onCustomDeliverablesChange]);
 
   const allChecklistIds = useMemo(
     () => [

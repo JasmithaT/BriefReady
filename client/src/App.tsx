@@ -17,9 +17,14 @@ import { ClientReplyPanel } from "./components/ClientReplyPanel.tsx";
 import { ConflictPanel } from "./components/ConflictPanel.tsx";
 import { DraftBriefPanel } from "./components/DraftBriefPanel.tsx";
 import { EvidencePanel } from "./components/EvidencePanel.tsx";
+import { ExportMenu } from "./components/ExportMenu.tsx";
 import { HighlightedEvidenceText } from "./components/HighlightedEvidenceText.tsx";
+import { HistoryPanel } from "./components/HistoryPanel.tsx";
 import { LandingPage } from "./components/LandingPage.tsx";
-import { QuestionsPanel } from "./components/QuestionsPanel.tsx";
+import {
+  QuestionsPanel,
+  type QuestionsExportState,
+} from "./components/QuestionsPanel.tsx";
 import {
   buildEditableBriefFields,
   COPY_FAILED_MESSAGE,
@@ -28,12 +33,16 @@ import {
   PROJECT_TYPE_LABELS,
   SAMPLE_REQUESTS,
 } from "./utils/briefFormatter.ts";
+import {
+  createSnapshot,
+  type VersionSnapshot,
+} from "./utils/versionHistory.ts";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const TIMEOUT_ERROR_MESSAGE =
   "This is taking longer than expected. Please try again.";
 
-type ActiveTab = "evidence" | "brief" | "questions";
+type ActiveTab = "evidence" | "brief" | "questions" | "history";
 type AppView = "landing" | "workspace";
 
 const PROJECT_TYPES: Array<{ value: "" | ProjectType; label: string }> = [
@@ -69,6 +78,11 @@ export default function App() {
   const [dismissedConflictIds, setDismissedConflictIds] = useState<Set<string>>(
     () => new Set()
   );
+  const [snapshots, setSnapshots] = useState<VersionSnapshot[]>([]);
+  const [isBriefCustomized, setIsBriefCustomized] = useState(false);
+  const [customDeliverables, setCustomDeliverables] = useState<string[]>([]);
+  const [questionsExportState, setQuestionsExportState] =
+    useState<QuestionsExportState | null>(null);
   const latestBriefMarkdownRef = useRef<string | null>(null);
   const analyzeAbortRef = useRef<AbortController | null>(null);
   const updateAbortRef = useRef<AbortController | null>(null);
@@ -182,6 +196,16 @@ export default function App() {
       setPastedRequestText(textToAnalyze);
       setAnalyzedText(trimmed);
       setDismissedConflictIds(new Set());
+      setSnapshots([
+        createSnapshot({
+          label: "Original request",
+          replyText: "",
+          analysis: data,
+        }),
+      ]);
+      setIsBriefCustomized(false);
+      setCustomDeliverables([]);
+      setQuestionsExportState(null);
       latestBriefMarkdownRef.current = null;
       setLastReplyText(null);
       setSelectedItemId(null);
@@ -264,6 +288,16 @@ export default function App() {
       if (requestId !== updateRequestIdRef.current) return false;
 
       setAnalysis(data);
+      setSnapshots((prev) => [
+        ...prev,
+        createSnapshot({
+          label: prev.length === 0 ? "Reply 1" : `Reply ${prev.length}`,
+          replyText: trimmedReply,
+          analysis: data,
+        }),
+      ]);
+      setIsBriefCustomized(false);
+      setQuestionsExportState(null);
       latestBriefMarkdownRef.current = null;
       setLastReplyText(trimmedReply);
       setSelectedItemId(null);
@@ -343,6 +377,10 @@ export default function App() {
     setActiveTab("evidence");
     setShowHighlightView(true);
     setDismissedConflictIds(new Set());
+    setSnapshots([]);
+    setIsBriefCustomized(false);
+    setCustomDeliverables([]);
+    setQuestionsExportState(null);
     latestBriefMarkdownRef.current = null;
     setLastReplyText(null);
     setSelectedItemId(null);
@@ -593,6 +631,17 @@ export default function App() {
               >
                 Questions
               </button>
+              <button
+                type="button"
+                onClick={() => handleNavTab("history")}
+                className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 ${
+                  activeTab === "history"
+                    ? "text-slate-900 underline underline-offset-4"
+                    : ""
+                }`}
+              >
+                History
+              </button>
             </nav>
           )}
 
@@ -607,33 +656,57 @@ export default function App() {
                 <span>Start Your Free Review</span>
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={isAnalyzing}
-                onClick={handleCopyFullBriefTop}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-              >
-                {analysis ? (
-                  copiedTopBrief ? (
+              <>
+                <ExportMenu
+                  disabled={!analysis || isAnalyzing}
+                  getExportOptions={() =>
+                    analysis
+                      ? {
+                          analysis,
+                          originalText: pastedRequestText || analyzedText,
+                          snapshots,
+                          dismissedConflictIds,
+                          customDeliverables,
+                          editedBriefMarkdown: isBriefCustomized
+                            ? latestBriefMarkdownRef.current
+                            : null,
+                          questionItems: itemsForQuestions,
+                          selectedQuestionIds: questionsExportState?.selectedIds,
+                          editedQuestions: questionsExportState?.editedQuestions,
+                          askInClientLanguage:
+                            questionsExportState?.askInClientLanguage ?? false,
+                        }
+                      : null
+                  }
+                />
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  onClick={handleCopyFullBriefTop}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-xs font-medium text-white hover:bg-blue-900 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                >
+                  {analysis ? (
+                    copiedTopBrief ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Brief Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copy Brief</span>
+                      </>
+                    )
+                  ) : isAnalyzing ? (
                     <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Brief Copied</span>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Analyzing...</span>
                     </>
                   ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy Brief</span>
-                    </>
-                  )
-                ) : isAnalyzing ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    <span>Analyzing...</span>
-                  </>
-                ) : (
-                  <span>Try Sample Request</span>
-                )}
-              </button>
+                    <span>Try Sample Request</span>
+                  )}
+                </button>
+              </>
             )}
 
             <button
@@ -708,6 +781,13 @@ export default function App() {
                   className="block w-full text-left rounded-md px-3 py-2 hover:bg-slate-50"
                 >
                   Questions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavTab("history")}
+                  className="block w-full text-left rounded-md px-3 py-2 hover:bg-slate-50"
+                >
+                  History
                 </button>
               </div>
             )}
@@ -989,14 +1069,18 @@ export default function App() {
                         ? "Evidence & Gaps — ready to verify"
                         : activeTab === "brief"
                           ? "Draft Brief & Checklist — confirmed facts only"
-                          : "Client Questions — prioritised follow-ups"}
+                          : activeTab === "history"
+                            ? "Version History — track changes across replies"
+                            : "Client Questions — prioritised follow-ups"}
                     </h2>
                     <p className="mx-auto max-w-md text-sm text-slate-600 leading-relaxed">
                       {activeTab === "evidence"
                         ? "Analyze a client message on the left to inspect confirmed quotes, flagged ambiguities, and missing scoping items with exact text offsets."
                         : activeTab === "brief"
                           ? "Analyze a client message to generate a confirmed-only editable project brief, Existing Project Context, interactive checklist, and Markdown export."
-                          : "Analyze a client message to generate deduplicated clarification questions grouped by P1 — Must answer first, P2 — Needed before quoting, and P3 — Can follow."}
+                          : activeTab === "history"
+                            ? "Analyze a client request to create the baseline snapshot, then paste client replies to see what resolved, what is new, and what remains open."
+                            : "Analyze a client message to generate deduplicated clarification questions grouped by P1 — Must answer first, P2 — Needed before quoting, and P3 — Can follow."}
                     </p>
                     <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
                       {requestText.trim().length >= 5 && (
@@ -1114,6 +1198,19 @@ export default function App() {
                       >
                         Client Questions ({clientQuestionCount})
                       </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "history"}
+                        onClick={() => setActiveTab("history")}
+                        className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                          activeTab === "history"
+                            ? "bg-white text-slate-900 shadow-sm"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        History ({snapshots.length})
+                      </button>
                     </div>
 
                     {activeTab === "evidence" && (
@@ -1144,6 +1241,8 @@ export default function App() {
                         onBriefTextChange={(markdown) => {
                           latestBriefMarkdownRef.current = markdown;
                         }}
+                        onBriefCustomizedChange={setIsBriefCustomized}
+                        onCustomDeliverablesChange={setCustomDeliverables}
                       />
                     )}
 
@@ -1153,6 +1252,15 @@ export default function App() {
                         projectType={analysis.projectType}
                         language={analysisLang}
                         onUpdateItem={handleUpdateItem}
+                        onExportStateChange={setQuestionsExportState}
+                      />
+                    )}
+
+                    {activeTab === "history" && (
+                      <HistoryPanel
+                        snapshots={snapshots}
+                        dismissedConflictIds={dismissedConflictIds}
+                        lang={analysisLangAttr}
                       />
                     )}
                   </>

@@ -15,11 +15,18 @@ import {
   formatClientQuestionsEmail,
 } from "../utils/briefFormatter.ts";
 
+export interface QuestionsExportState {
+  askInClientLanguage: boolean;
+  selectedIds: Set<string>;
+  editedQuestions: Record<string, string>;
+}
+
 interface QuestionsPanelProps {
   items: Item[];
   projectType?: ProjectType;
   language?: DetectedLanguage;
   onUpdateItem: (id: string, patch: Partial<Item>) => void;
+  onExportStateChange?: (state: QuestionsExportState) => void;
 }
 
 const PRIORITY_GROUPS: Array<{
@@ -52,6 +59,7 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
   projectType,
   language = "en",
   onUpdateItem,
+  onExportStateChange,
 }) => {
   const canTranslate = language === "ta" || language === "hi";
   const [askInClientLanguage, setAskInClientLanguage] = useState(false);
@@ -94,6 +102,20 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({
       setAskInClientLanguage(false);
     }
   }, [canTranslate]);
+
+  useEffect(() => {
+    onExportStateChange?.({
+      askInClientLanguage: canTranslate && askInClientLanguage,
+      selectedIds,
+      editedQuestions,
+    });
+  }, [
+    canTranslate,
+    askInClientLanguage,
+    selectedIds,
+    editedQuestions,
+    onExportStateChange,
+  ]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
